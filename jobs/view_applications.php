@@ -4,117 +4,64 @@ session_start();
 
 require_once "../config/database.php";
 require_once "../includes/auth_guard.php";
+require_once "../includes/ai_client.php";
 
-$user_id = $_SESSION['user_id'];
+$user_id = (int) $_SESSION['user_id'];
 
 if (!isset($_GET['job_id'])) {
-
     die("Job not specified");
 }
 
-$job_id = $_GET['job_id'];
+$job_id = (int) $_GET['job_id'];
 
 /* VERIFY OWNER */
-
-$stmt = $pdo->prepare("
-
-SELECT
-id,
-title
-
-FROM jobs
-
-WHERE id=?
-AND created_by=?
-
-");
-
-$stmt->execute([
-    $job_id,
-    $user_id
-]);
-
+$stmt = $pdo->prepare("SELECT id, title FROM jobs WHERE id = ? AND created_by = ?");
+$stmt->execute([$job_id, $user_id]);
 $job = $stmt->fetch();
 
 if (!$job) {
-
     die("Unauthorized job access");
 }
 
-/* JOB SKILLS */
-
-$stmt = $pdo->prepare("
-
-SELECT skill_id
-
-FROM job_skills
-
-WHERE job_id=?
-
-");
-
+/* AI SCORES
+   Pending applicants are re-scored when the score is missing, so employers
+   always see the current model's view. Nothing is invented if the AI
+   service is down: the applicant shows "AI score unavailable". */
+$stmt = $pdo->prepare("SELECT id FROM applications WHERE job_id = ? AND status = 'pending' AND ai_score IS NULL");
 $stmt->execute([$job_id]);
+$unscored = $stmt->fetchAll(PDO::FETCH_COLUMN);
+if ($unscored) {
+    sl_ai_refresh_application_scores($pdo, $unscored);
+}
 
-$job_skills =
-    $stmt->fetchAll(PDO::FETCH_COLUMN);
-
-$total_required_skills =
-    count($job_skills);
-
-/* APPLICATIONS */
-
+/* APPLICATIONS – ranked by AI score (best match first) */
 $stmt = $pdo->prepare("
-
-SELECT
-
-applications.id,
-applications.student_id,
-applications.proposal_text,
-applications.bid_amount,
-applications.status,
-applications.created_at,
-applications.ai_score,
-
-users.full_name,
-users.email,
-users.rating,
-users.completed_jobs,
-
-student_profiles.department,
-student_profiles.level
-
-FROM applications
-
-JOIN users
-
-ON applications.student_id=
-users.id
-
-LEFT JOIN student_profiles
-
-ON users.id=
-student_profiles.user_id
-
-WHERE applications.job_id=?
-
-ORDER BY applications.created_at DESC
-
+    SELECT
+        applications.id,
+        applications.student_id,
+        applications.proposal_text,
+        applications.bid_amount,
+        applications.status,
+        applications.created_at,
+        applications.ai_score,
+        users.full_name,
+        users.email,
+        users.rating,
+        users.completed_jobs,
+        student_profiles.department,
+        student_profiles.level
+    FROM applications
+    JOIN users ON applications.student_id = users.id
+    LEFT JOIN student_profiles ON users.id = student_profiles.user_id
+    WHERE applications.job_id = ?
+    ORDER BY
+        FIELD(applications.status, 'accepted', 'completed', 'pending', 'rejected'),
+        (applications.ai_score IS NULL),
+        applications.ai_score DESC,
+        applications.created_at ASC
 ");
-
-$stmt->execute([
-    $job_id
-]);
-
-$applications =
-    $stmt->fetchAll();
-
-/* PYTHON PATHS */
-
-$python =
-    "C:\\xampp\\htdocs\\EL-ROI\\AI\\winvenv\\Scripts\\python.exe";
-
-$predict =
-    "C:\\xampp\\htdocs\\EL-ROI\\AI\\predict.py";
+$stmt->execute([$job_id]);
+$applications = $stmt->fetchAll();
 
 ?>
 
@@ -186,164 +133,21 @@ $predict =
 
             <div class="space-y-4">
 
-                <?php
+                <?php foreach ($applications as $rank => $app):
 
-                foreach (
-                    $applications
-                    as $app
-                ):
+                    $statusColor = match ($app['status']) {
+                        'accepted', 'completed' => 'text-green-600',
+                        'rejected' => 'text-red-500',
+                        default => 'text-yellow-600'
+                    };
 
-                    /* STUDENT SKILLS */
-
-                    $stmt =
-                        $pdo->prepare("
-
-SELECT skill_id
-
-FROM student_skills
-
-WHERE user_id=?
-
-");
-
-                    $stmt->execute([
-                        $app['student_id']
-                    ]);
-
-                    $student_skills =
-                        $stmt->fetchAll(
-                            PDO::FETCH_COLUMN
-                        );
-
-                    /* FEATURES */
-
-                    $matched_skills =
-                        count(
-
-                            array_intersect(
-
-                                $job_skills,
-
-                                $student_skills
-
-                            )
-
-                        );
-
-                    $skill_match =
-                        $total_required_skills
-
-                        ?
-
-                        (
-
-                            $matched_skills
-                            /
-
-                            $total_required_skills
-
-                        )
-
-                        :
-
-                        0;
-
-                    /* MODEL INPUT */
-
-                    $rating =
-                        $app['rating']
-                        ?? 0;
-
-                    $completed_jobs =
-                        $app['completed_jobs']
-                        ?? 0;
-
-                    /* PREDICT */
-
-                    $command =
-
-                        "\"$python\" \"$predict\" "
-
-                        . $skill_match . " "
-
-                        . $matched_skills . " "
-
-                        . $rating . " "
-
-                        . $completed_jobs
-
-                        . " 2>&1";
-
-                    $ai_score =
-                        trim(
-
-                            shell_exec(
-
-                                $command
-
-                            )
-
-                        );
-                    $skill_component =
-                        $skill_match * 70;
-
-                    $rating_component =
-                        ($rating / 5) * 20;
-
-                    $completed_component =
-                        min(
-                            $completed_jobs,
-                            10
-                        )
-                        *
-                        1;
-
-                    $ml_component =
-                        (float)$ai_score
-                        *
-                        0.15;
-
-                    $final_score =
-
-                        $skill_component
-
-                        +
-
-                        $rating_component
-
-                        +
-
-                        $completed_component
-
-                        +
-
-                        $ml_component;
-
-                    $final_score =
-                        min(
-                            100,
-                            round(
-                                $final_score,
-                                2
-                            )
-                        );
-
-                    $statusColor =
-                        match ($app['status']) {
-
-                            'accepted' =>
-
-                            'text-green-600',
-
-                            'rejected' =>
-
-                            'text-red-500',
-
-                            default =>
-
-                            'text-yellow-600'
-                        };
-
+                    $statusLabel = match ($app['status']) {
+                        'pending' => 'Pending',
+                        'accepted' => 'Hired · In progress',
+                        'completed' => 'Completed',
+                        'rejected' => 'Not selected',
+                        default => ucfirst($app['status'])
+                    };
                 ?>
 
                     <div
@@ -415,11 +219,7 @@ WHERE user_id=?
 
 font-medium text-sm">
 
-                                    <?= ucfirst(
-
-                                        $app['status']
-
-                                    ) ?>
+                                    <?= htmlspecialchars($statusLabel) ?>
 
                                 </span>
 
@@ -429,12 +229,14 @@ font-semibold
 text-[#4B2E83]
 mt-2">
 
-                                    AI Match:
-
-                                    <?= number_format(
-                                        $final_score,
-                                        2
-                                    ) ?>%
+                                    <?php if ($app['ai_score'] !== null): ?>
+                                        AI Match: <?= number_format((float) $app['ai_score'], 1) ?>%
+                                        <?php if ($rank === 0 && count($applications) > 1 && $app['status'] === 'pending'): ?>
+                                            <span class="ml-1 rounded bg-[#4B2E83] px-2 py-0.5 text-xs text-white">Top match</span>
+                                        <?php endif; ?>
+                                    <?php else: ?>
+                                        <span class="text-gray-400 font-normal">AI score unavailable</span>
+                                    <?php endif; ?>
 
 
                                 </p>

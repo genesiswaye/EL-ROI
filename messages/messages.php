@@ -278,7 +278,9 @@ if ($active_application_id) {
 }
 if (!empty($activeApp) && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $message = trim($_POST['message']);
+    csrf_verify();
+
+    $message = trim((string) ($_POST['message'] ?? ''));
     if ($message === '') {
         die("Message cannot be empty");
     }
@@ -349,7 +351,7 @@ if (empty($activeApp)) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Messages - CampusLink</title>
+    <title>Messages - StudentLancer</title>
     <link rel="stylesheet" href="messages.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -506,7 +508,7 @@ if (empty($activeApp)) {
 
                     <!-- APPLICATION EXISTS BUT NO MESSAGES -->
                     <div class="flex items-center justify-center h-full">
-                        <p class="text-gray-500">No messages in this conversation yet.</p>
+                        <p class="text-gray-500">No messages yet.</p>
                     </div>
 
                 <?php else: ?>
@@ -540,6 +542,7 @@ if (empty($activeApp)) {
 
             <!-- Message Input Area -->
             <form method="POST" class="message-input-area">
+                <?= csrf_field() ?>
 
                 <!-- <button type="button" class="attachment-button">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

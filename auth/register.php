@@ -16,7 +16,7 @@
             <img src="../assets/studentLancerlogo.jpg" alt="Logo for website" class="w-20">
         </div>
         <h2 class="text-left text-[#1F2933] text-[2rem] mb-2 font-semibold">Create an account</h2>
-        <p style="margin-bottom: 2rem; margin-top:0.5rem;" class="text-[#6B7280] text-[1rem] mb-3">Join CampusLink to get started</p>
+        <p style="margin-bottom: 2rem; margin-top:0.5rem;" class="text-[#6B7280] text-[1rem] mb-3">Join StudentLancer to get started</p>
 
         <form action="">
             <div>

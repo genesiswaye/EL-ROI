@@ -1,9 +1,9 @@
 <?php
-require_once "../config/mail_config.php";
+require_once __DIR__ . "/../config/mail_config.php";
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
-require_once "../vendor/autoload.php";
+require_once __DIR__ . "/../vendor/autoload.php";
 
 function sendCompanyApprovalEmail(
     string $email,
@@ -16,7 +16,7 @@ function sendCompanyApprovalEmail(
 
         $mail->isSMTP();
 
-        $mail->Host = 'smtp.gmail.com';
+        $mail->Host = MAIL_HOST;
         $mail->SMTPAuth = true;
 
         $mail->Username = MAIL_USER;
@@ -27,7 +27,7 @@ function sendCompanyApprovalEmail(
 
         $mail->setFrom(
             MAIL_USER,
-            'StudentLancer'
+            MAIL_FROM_NAME
         );
 
         $mail->addAddress($email);
@@ -88,7 +88,7 @@ function sendCompanyRejectionEmail(
 
         $mail->isSMTP();
 
-        $mail->Host = 'smtp.gmail.com';
+        $mail->Host = MAIL_HOST;
         $mail->SMTPAuth = true;
 
         $mail->Username = MAIL_USER;
@@ -99,7 +99,7 @@ function sendCompanyRejectionEmail(
 
         $mail->setFrom(
             MAIL_USER,
-            'StudentLancer'
+            MAIL_FROM_NAME
         );
 
         $mail->addAddress($email);

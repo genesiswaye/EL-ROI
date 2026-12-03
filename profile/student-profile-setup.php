@@ -8,7 +8,12 @@ if (!isset($_SESSION['user_id'])) {
   exit();
 }
 
-$user_id = $_SESSION['user_id'];
+if (($_SESSION['role'] ?? '') !== 'student') {
+  header("Location: ../dashboard/overview.php");
+  exit();
+}
+
+$user_id = (int) $_SESSION['user_id'];
 
 /* LOAD PROFILE */
 
@@ -49,6 +54,7 @@ $skills = $stmt->fetchAll(PDO::FETCH_ASSOC);
 /* FORM SUBMISSION */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
 
   $matnum = trim($_POST['matnum'] ?? '');
   $dept   = trim($_POST['dept'] ?? '');
@@ -130,9 +136,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ]);
   }
 
-  // require_once "../AI/run_recommendations.php";
-
-  // runRecommendations();
+  /* Skills changed: AI recommendations and pending application scores must be recomputed */
+  require_once "../includes/ai_client.php";
+  sl_ai_mark_student_changed($pdo, (int) $user_id);
+  $stmt = $pdo->prepare("SELECT id FROM applications WHERE student_id = ? AND status = 'pending'");
+  $stmt->execute([$user_id]);
+  sl_ai_refresh_application_scores($pdo, $stmt->fetchAll(PDO::FETCH_COLUMN));
 
   header("Location: ../dashboard/overview.php");
   exit();
@@ -239,6 +248,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           </div>
 
           <form method="POST" class="profile-form" id="profileForm" onsubmit="handleSubmit(event)">
+<?= csrf_field() ?>
             <!-- Matric Number -->
             <div class="form-group">
               <div class="input-wrapper">

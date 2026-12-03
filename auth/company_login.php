@@ -7,9 +7,10 @@ require_once "../config/database.php";
 $error = "";
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
 
-    $email = trim($_POST['email']);
-    $password = $_POST['password'];
+    $email = strtolower(trim((string) ($_POST['email'] ?? '')));
+    $password = (string) ($_POST['password'] ?? '');
 
     $stmt = $pdo->prepare("
         SELECT *
@@ -24,60 +25,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$user) {
+    // Check the password first so account status is never revealed to strangers
+    if (!$user || empty($user['password']) || !password_verify((string) $password, $user['password'])) {
 
         $error = "Invalid email or password.";
+
+    } elseif ($user['account_status'] === 'pending') {
+
+        $error = "Your company verification is still under review.";
+
+    } elseif ($user['account_status'] === 'rejected') {
+
+        $error = "Your company application was not approved.";
+
+    } elseif ($user['account_status'] !== 'active') {
+
+        $error = "Your account is not active.";
+
     } else {
 
-        if ($user['account_status'] === 'pending') {
+        session_regenerate_id(true);
 
-            $error =
-                "Your company verification is still under review.";
-        } elseif ($user['account_status'] === 'rejected') {
+        $_SESSION['user_id'] = (int) $user['id'];
+        $_SESSION['role'] = $user['role'];
+        $_SESSION['email'] = $user['email'];
+        $_SESSION['name'] = $user['full_name'];
+        $_SESSION['is_admin'] = 0;
 
-            $error =
-                "Your company application was not approved.";
-        } elseif (
-            $user['account_status'] !== 'active'
-        ) {
-
-            $error =
-                "Your account is not active.";
-        } elseif (
-            empty($user['password'])
-        ) {
-
-            $error =
-                "Account setup has not been completed.";
-        } elseif (
-            !password_verify(
-                $password,
-                $user['password']
-            )
-        ) {
-
-            $error =
-                "Invalid email or password.";
-        } else {
-
-            $_SESSION['user_id'] =
-                $user['id'];
-
-            $_SESSION['role'] =
-                $user['role'];
-
-            $_SESSION['email'] =
-                $user['email'];
-
-            $_SESSION['name'] =
-                $user['full_name'];
-
-            header(
-                "Location: ../dashboard/overview.php"
-            );
-
-            exit();
-        }
+        header("Location: ../dashboard/overview.php");
+        exit();
     }
 }
 
@@ -139,6 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <form method="POST">
+<?= csrf_field() ?>
 
             <div class="mb-4">
 

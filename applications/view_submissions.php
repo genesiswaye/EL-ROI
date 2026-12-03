@@ -15,8 +15,10 @@ if (!isset($_GET['submission_id'])) {
 
 $submission_id = (int) $_GET['submission_id'];
 
+$user_id = (int) $_SESSION['user_id'];
+
 $stmt = $pdo->prepare("
-SELECT 
+SELECT
     work_submissions.id,
     work_submissions.file_path,
     work_submissions.file_name,
@@ -38,16 +40,26 @@ SELECT
     jobs.created_by
 
 FROM work_submissions
-JOIN applications 
+JOIN applications
     ON work_submissions.application_id = applications.id
-JOIN users 
+JOIN users
     ON applications.student_id = users.id
-JOIN jobs 
+JOIN jobs
     ON applications.job_id = jobs.id
-WHERE work_submissions.id = ? AND jobs.created_by = ?
+
+WHERE work_submissions.id = ?
+AND (
+        jobs.created_by = ?
+        OR applications.student_id = ?
+    )
 ");
 
-$stmt->execute([$submission_id, $employer_id]);
+$stmt->execute([
+    $submission_id,
+    $user_id,
+    $employer_id
+]);
+
 $submission = $stmt->fetch(PDO::FETCH_ASSOC);
 
 $return_url =
@@ -57,10 +69,6 @@ if (!$submission) {
     header("Location: ../errors/error.php?message=" . urlencode("Submission not found") . "&return=" . urlencode($return_url));
     exit();
 }
-
-
-
-
 
 
 function formatStatus($status)
@@ -97,7 +105,7 @@ function formatFileSize($bytes)
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Review Submission - CampusLink</title>
+    <title>Review Submission - StudentLancer</title>
     <link rel="stylesheet" href="review_submission.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

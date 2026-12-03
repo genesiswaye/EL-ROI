@@ -13,10 +13,11 @@ $error = "";
 $success = "";
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
 
     $name = trim($_POST['name']);
     $email = trim($_POST['email']);
-    $role = $_POST['role'];
+    $role = in_array($_POST['role'] ?? '', ['finance_admin', 'support_admin', 'super_admin'], true) ? $_POST['role'] : '';
 
     if (
         empty($name) ||
@@ -205,6 +206,7 @@ mb-4
         <?php endif; ?>
 
         <form method="POST">
+<?= csrf_field() ?>
 
             <input
 

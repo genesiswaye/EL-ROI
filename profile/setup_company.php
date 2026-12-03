@@ -9,6 +9,7 @@ if (!isset($_SESSION['user_id'])) {
 $user_id = $_SESSION['user_id'];
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    csrf_verify();
 
     $company_name = $_POST['company_name'];
     $industry = $_POST['industry'];
@@ -53,6 +54,7 @@ VALUES (?, ?, ?, ?, ?, ?)
         <p class="text-gray-500 mb-6">Tell students about your company</p>
 
         <form method="POST" class="space-y-5">
+<?= csrf_field() ?>
 
             <div class="flex flex-col">
                 <label class="text-sm font-medium text-gray-700 mb-1">Company Name</label>

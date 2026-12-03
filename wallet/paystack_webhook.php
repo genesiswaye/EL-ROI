@@ -19,7 +19,12 @@ if (!$payload) {
    VERIFY PAYSTACK SIGNATURE
 ========================= */
 
-$secretKey = "sk_test_YOUR_SECRET_KEY";
+$secretKey = (string) env("PAYSTACK_SECRET_KEY", "");
+if ($secretKey === "") {
+    error_log("Paystack webhook: PAYSTACK_SECRET_KEY is not configured");
+    http_response_code(500);
+    exit();
+}
 
 $signature = $_SERVER['HTTP_X_PAYSTACK_SIGNATURE'] ?? '';
 
@@ -89,6 +94,7 @@ $stmt = $pdo->prepare("
     SELECT id
     FROM transactions
     WHERE reference = ?
+    AND status = 'success'
 ");
 
 $stmt->execute([$reference]);
@@ -106,6 +112,14 @@ if ($stmt->fetch()) {
 try {
 
     $pdo->beginTransaction();
+
+    $pdo->prepare("
+        UPDATE transactions
+        SET reference = NULL,
+            description = CONCAT(COALESCE(description, ''), ' (reference ', ?, ')')
+        WHERE reference = ?
+        AND status <> 'success'
+    ")->execute([$reference, $reference]);
 
     creditWallet(
         $pdo,

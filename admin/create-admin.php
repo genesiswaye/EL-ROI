@@ -1,113 +1,59 @@
 <?php
+require_once __DIR__ . "/middleware.php";
+require_once __DIR__ . "/../config/database.php";
 
-include "../config/database.php";
+// Only super admins can create administrators
+requireAdminRole([]);
 
-$error = "";
-$success = "";
-
+/*
+ * The form is submitted by create-admin-script.js (fetch, JSON reply).
+ * The password is generated in the browser so the super admin can copy it
+ * and hand it to the new admin; only its hash is stored.
+ */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('Content-Type: application/json; charset=utf-8');
+    csrf_verify();
 
-    $name = trim($_POST['name']);
-    $email = trim($_POST['email']);
-    $role = $_POST['role'];
+    $roles = ['finance' => 'finance_admin', 'support' => 'support_admin', 'super' => 'super_admin'];
 
-    if (
-        empty($name) ||
-        empty($email) ||
-        empty($role)
-    ) {
+    $name     = trim((string) ($_POST['name'] ?? ''));
+    $email    = strtolower(trim((string) ($_POST['email'] ?? '')));
+    $role     = $roles[$_POST['role'] ?? ''] ?? null;
+    $password = (string) ($_POST['password'] ?? '');
 
-        $error =
-            "All fields required.";
-    } else {
+    $fail = function (string $msg, int $code = 422) {
+        http_response_code($code);
+        exit(json_encode(['ok' => false, 'error' => $msg]));
+    };
 
-        $check =
-            $pdo->prepare(
-
-                "
-
-        SELECT admin_id
-
-        FROM admins
-
-        WHERE email=?
-
-        "
-
-            );
-
-        $check->execute([
-            $email
-        ]);
-
-        if (
-            $check->fetch()
-        ) {
-
-            $error =
-                "Admin already exists.";
-        } else {
-
-            $tempPassword =
-                bin2hex(
-                    random_bytes(6)
-                );
-
-            $hash =
-                password_hash(
-                    $tempPassword,
-                    PASSWORD_DEFAULT
-                );
-
-            $stmt =
-                $pdo->prepare(
-
-                    "
-
-            INSERT INTO admins(
-
-            full_name,
-            email,
-            password_hash,
-            role,
-            created_by
-
-            )
-
-            VALUES(
-
-            ?,
-            ?,
-            ?,
-            ?,
-            ?
-
-            )
-
-            "
-
-                );
-
-            $stmt->execute([
-
-                $name,
-
-                $email,
-
-                $hash,
-
-                $role,
-
-                $_SESSION['admin_id']
-
-            ]);
-
-            $success =
-                "Admin created.";
-        }
+    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || !$role) {
+        $fail('Please enter a name, a valid email and a role.');
     }
-}
+    if (strlen($password) < 12) {
+        $fail('Please generate a password first.');
+    }
 
+    $check = $pdo->prepare('SELECT admin_id FROM admins WHERE email = ?');
+    $check->execute([$email]);
+    if ($check->fetch()) {
+        $fail('An administrator with this email already exists.', 409);
+    }
+
+    $pdo->prepare('
+        INSERT INTO admins (full_name, email, password_hash, role, status, created_by)
+        VALUES (?, ?, ?, ?, \'active\', ?)
+    ')->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), $role, (int) $_SESSION['admin_id']]);
+
+    $newId = (int) $pdo->lastInsertId();
+    try {
+        $pdo->prepare('INSERT INTO audit_logs (user_id, action, description) VALUES (NULL, ?, ?)')
+            ->execute(['admin_created', 'Admin #' . (int) $_SESSION['admin_id'] . " created admin #$newId ($email, $role)"]);
+    } catch (PDOException $e) {
+        error_log('audit log failed: ' . $e->getMessage());
+    }
+
+    exit(json_encode(['ok' => true, 'admin_id' => $newId]));
+}
 ?>
 
 <!DOCTYPE html>
@@ -345,6 +291,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </div>
 
+    <script>window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;</script>
     <script src="create-admin-script.js"></script>
 </body>
 </html>

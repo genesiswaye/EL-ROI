@@ -1,0 +1,48 @@
+# StudentLancer – Apache rules (requires AllowOverride All)
+
+Options -Indexes
+
+# Secure session cookies (mod_php)
+<IfModule mod_php.c>
+    php_flag session.cookie_httponly On
+    php_flag session.use_strict_mode On
+    php_value session.cookie_samesite Lax
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag session.cookie_httponly On
+    php_flag session.use_strict_mode On
+    php_value session.cookie_samesite Lax
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Never serve dotfiles (.env, .git, .htaccess …)
+    RewriteRule (^|/)\. - [F,L]
+
+    # Private folders: configuration, logs, backups, migrations, docs, tooling
+    RewriteRule ^(storage|database|docs|vendor|node_modules|cron|models|middleware|config)(/|$) - [F,L]
+
+    # Credential files, wherever they are (e.g. an old auth/secret.json)
+    RewriteRule (^|/)(secret|secrets|credentials|client_secret[^/]*|service[-_]account[^/]*)\.json$ - [F,L,NC]
+
+    # AI service source, models, data and virtual environments
+    RewriteRule ^AI/.*\.(py|pyc|pkl|csv|txt|json|md)$ - [F,L]
+    RewriteRule ^AI/(winvenv|venv|__pycache__|chatbot|tests)(/|$) - [F,L]
+    # Only the chatbot front-end pages under AI/ are public
+    RewriteRule ^AI/(?!frontend/)[^/]+\.php$ - [F,L]
+
+    # Project metadata files
+    RewriteRule ^(composer\.(json|lock)|package(-lock)?\.json|tailwind\.config\.js|CLAUDE\.md|README\.md)$ - [F,L]
+</IfModule>
+
+# Fallback when mod_rewrite is missing
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+<FilesMatch "\.(py|pyc|pkl|sql|log|md|lock)$">
+    Require all denied
+</FilesMatch>
+<FilesMatch "^(secret|secrets|credentials|client_secret.*|service[-_]account.*)\.json$">
+    Require all denied
+</FilesMatch>

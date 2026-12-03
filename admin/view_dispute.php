@@ -321,6 +321,7 @@ rounded
         <form
             method="POST"
             action="resolve_dispute.php">
+<?= csrf_field() ?>
 
             <input
                 type="hidden"

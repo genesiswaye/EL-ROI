@@ -6,6 +6,7 @@ require_once "../config/database.php";
 $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    csrf_verify();
 
   $company_name = trim($_POST['company_name']);
   $email = trim($_POST['email']);
@@ -366,6 +367,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       </div>
 
       <form id="regForm" method="POST">
+<?= csrf_field() ?>
 
         <!-- ─ Company Info ──────────────────────────────────── -->
         <div class="section-title">Company Information</div>

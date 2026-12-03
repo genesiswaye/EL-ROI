@@ -26,7 +26,11 @@ if ($reference === '') {
    VERIFY WITH PAYSTACK
 ========================= */
 
-$secretKey = "sk_test_70e31c0738862007c9d1524582dec3bffceeac84";
+$secretKey = (string) env('PAYSTACK_SECRET_KEY', '');
+if ($secretKey === '') {
+    error_log('verify_payment: PAYSTACK_SECRET_KEY is not configured');
+    die("Payments are not configured on this server");
+}
 
 $ch = curl_init();
 
@@ -85,9 +89,9 @@ if (
             (int)$user_id,
             'deposit',
             0,
-            $reference,
+            null, // don't reserve the reference: a later successful retry must still credit
             'failed',
-            'Paystack verification failed'
+            'Paystack verification failed for reference ' . $reference
         );
 
         /* 🔥 OPTIONAL RATE CHECK */
@@ -154,12 +158,15 @@ $stmt = $pdo->prepare("
     SELECT id
     FROM transactions
     WHERE reference = ?
+    AND status = 'success'
 ");
 
 $stmt->execute([$reference]);
 
 if ($stmt->fetch()) {
-    die("Transaction already processed");
+    // Already credited (for example by the Paystack webhook)
+    header("Location: dashboard.php?success=1");
+    exit();
 }
 
 /* =========================
@@ -172,6 +179,10 @@ if ($amount <= 0) {
     die("Invalid payment amount");
 }
 
+if (($data['currency'] ?? 'NGN') !== 'NGN') {
+    die("Unsupported payment currency");
+}
+
 /* =========================
    CREDIT WALLET
 ========================= */
@@ -179,6 +190,16 @@ if ($amount <= 0) {
 try {
 
     $pdo->beginTransaction();
+
+    // Older code stored failed attempts under the same reference; free it
+    // so the successful credit can use it (reference is UNIQUE).
+    $pdo->prepare("
+        UPDATE transactions
+        SET reference = NULL,
+            description = CONCAT(COALESCE(description, ''), ' (reference ', ?, ')')
+        WHERE reference = ?
+        AND status <> 'success'
+    ")->execute([$reference, $reference]);
 
     creditWallet(
         $pdo,
@@ -231,9 +252,9 @@ createNotification(
         (int)$user_id,
         'deposit',
         $amount ?? 0,
-        $reference,
+        null,
         'failed',
-        'Wallet funding failed during processing'
+        'Wallet funding failed during processing (reference ' . $reference . ')'
     );
 
     logAudit(

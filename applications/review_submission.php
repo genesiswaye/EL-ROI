@@ -17,7 +17,7 @@ if (!isset($_GET['submission_id'])) {
 }
 
 $submission_id = (int) $_GET['submission_id'];
-$return_url = $_GET['return'] ?? '../messages/messages.php';
+$return_url = safe_return_url($_GET['return'] ?? null, '../messages/messages.php');
 
 $stmt = $pdo->prepare("
 SELECT 
@@ -52,6 +52,7 @@ WHERE work_submissions.id = ?
 ");
 
 $stmt->execute([$submission_id]);
+
 $submission = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$submission) {
@@ -65,6 +66,8 @@ if ((int)$submission['employer_id'] !== (int)$employer_id) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
+
     $action = $_POST['action'] ?? '';
 
     if ($submission['status'] === 'accepted') {
@@ -232,6 +235,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ");
         $stmt->execute([$submission_id]);
 
+        createNotification(
+            $pdo,
+            (int) $submission['student_id'],
+            'revision_requested',
+            'Revision Requested',
+            'The employer requested changes to your work for "' . $submission['title'] . '". Check the conversation for details and submit an updated version.',
+            '../messages/messages.php?application_id=' . $submission['application_id']
+        );
+
         header("Location: ../messages/messages.php?application_id=" . $submission['application_id']);
         exit();
     }
@@ -271,7 +283,7 @@ function formatFileSize($bytes)
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Review Submission - CampusLink</title>
+    <title>Review Submission - StudentLancer</title>
     <link rel="stylesheet" href="review_submission.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -409,6 +421,7 @@ function formatFileSize($bytes)
             </p>
 
             <form method="POST">
+<?= csrf_field() ?>
                 <input type="hidden" name="action" value="accept">
 
                 <div class="modal-actions">
@@ -427,6 +440,7 @@ function formatFileSize($bytes)
             </p>
 
             <form method="POST">
+<?= csrf_field() ?>
                 <input type="hidden" name="action" value="revision">
 
                 <div class="modal-actions">

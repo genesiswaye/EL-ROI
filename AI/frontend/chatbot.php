@@ -370,6 +370,7 @@ foreach (
     </div>
 
     <script>
+        const CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
         // let currentSession= localStorage.getItem("studentlancer_session")
         // const AI_RESPONSES = {
         //   'How does escrow work on StudentLancer?': `**Escrow on StudentLancer** keeps your payments locked and secure until work is verified complete.\n\n**How the process works:**\n- Client deposits funds into escrow before any work begins\n- Funds are held securely — neither party can access them mid-project\n- Freelancer delivers the agreed deliverables\n- Client reviews and approves, triggering payment release\n- **Auto-release** activates after 7 days if no dispute is raised\n\n**What escrow protects:**\n- Freelancers from non-payment after delivery\n- Clients from paying for incomplete or poor work\n\n> **Tip:** Always define clear deliverables in your project agreement before starting work to avoid disputes.`,
@@ -426,6 +427,12 @@ foreach (
         }
 
         function renderMarkdown(raw) {
+            // Escape HTML first: replies may echo user text and must never inject markup
+            raw = String(raw ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
             const lines = raw.split('\n');
             let out = '',
                 inUL = false,
@@ -580,18 +587,15 @@ foreach (
         }
         async function loadPreviousChat(text, time = null) {
 
-            let response =
-
-                await fetch(
-
-                    "http://127.0.0.1:8000/chat-memory/<?= $_SESSION['user_id'] ?>"
-
-                )
-
-            let messages =
-
-                await response.json()
-            console.log(messages)
+            let messages = []
+            try {
+                const response = await fetch("chat_api.php?history=1", { credentials: "same-origin" })
+                if (!response.ok) return
+                const data = await response.json()
+                messages = data.messages || []
+            } catch (e) {
+                return
+            }
 
             messages.forEach(
 
@@ -729,68 +733,30 @@ foreach (
 
             try {
 
-                let response =
+                const response = await fetch("chat_api.php", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRF-Token": CSRF_TOKEN
+                    },
+                    body: JSON.stringify({ message: text })
+                })
 
-                    await fetch(
-
-                        "http://127.0.0.1:8000/chat",
-
-                        {
-
-                            method: "POST",
-
-                            headers: {
-
-                                "Content-Type":
-
-                                    "application/json"
-
-                            },
-                            body: JSON.stringify({
-
-                                user_id: <?= $_SESSION['user_id'] ?>,
-
-                                // session_id:
-
-                                // currentSession,
-
-                                message: text
-
-                            })
-                        }
-
-                    )
-
-                console.log(
-
-                    "HTTP STATUS:",
-
-                    response.status
-
-                )
-
-                let data =
-
-                    await response.json()
-
-                console.log(
-
-                    "SERVER DATA:",
-
-                    data
-
-                )
+                let data = {}
+                try {
+                    data = await response.json()
+                } catch (e) {
+                    data = {}
+                }
 
                 removeTyping()
 
                 addAIMessage(
-
                     data.reply ||
-
-                    "No response received."
-
+                    data.error ||
+                    "The assistant did not respond. Please try again."
                 )
-                console.log(data)
 
             } catch (error) {
 
@@ -805,9 +771,7 @@ foreach (
                 )
 
                 addAIMessage(
-
-                    "Server unavailable."
-
+                    "I couldn't reach StudentLancer right now. Check your connection and try again."
                 )
 
             }
@@ -1020,6 +984,7 @@ foreach (
 
             () => {
 
+                const input = document.getElementById("messageInput")
 
                 input.addEventListener(
 
@@ -1077,13 +1042,7 @@ foreach (
 
             })
 
-        console.log(
 
-            "CURRENT USER:",
-
-            <?= $_SESSION['user_id'] ?>
-
-        )
     </script>
 </body>
 

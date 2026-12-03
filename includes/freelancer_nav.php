@@ -113,7 +113,7 @@
         <div class="nav-content">
 
             <!-- Logo -->
-            <div class="logo">CampusLink</div>
+            <div class="logo">StudentLancer</div>
 
             <!-- Desktop Navigation -->
             <div class="nav-links" id="navLinks">

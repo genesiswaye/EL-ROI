@@ -296,14 +296,14 @@ $totalWithdrawn = (float)$stmt->fetchColumn();
 
             let handler = PaystackPop.setup({
 
-                key: 'pk_test_4988996324d62da606215d93acc2c4295f7e3bc6',
+                key: <?= json_encode((string) env('PAYSTACK_PUBLIC_KEY', '')) ?>,
 
-                email: "<?php echo $_SESSION['email']; ?>",
+                email: <?= json_encode((string) ($_SESSION["email"] ?? "")) ?>,
 
                 amount: amount * 100,
 
                 metadata: {
-                    user_id: "<?php echo $_SESSION['user_id']; ?>"
+                    user_id: <?= json_encode((string) $_SESSION["user_id"]) ?>
                 },
 
                 currency: "NGN",

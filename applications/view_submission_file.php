@@ -48,7 +48,11 @@ if (!$filePath || !$uploadsDir || strpos($filePath, $uploadsDir) !== 0 || !file_
 }
 
 $mimeType = mime_content_type($filePath);
-header("Content-Type: " . $mimeType);
-header("Content-Disposition: inline; filename=\"" . basename($submission['file_name'] ?: $file) . "\"");
+$inlineSafe = in_array($mimeType, ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp'], true);
+$downloadName = str_replace(['"', "\r", "\n"], '', basename($submission['file_name'] ?: $file));
+
+header("X-Content-Type-Options: nosniff");
+header("Content-Type: " . ($inlineSafe ? $mimeType : 'application/octet-stream'));
+header("Content-Disposition: " . ($inlineSafe ? 'inline' : 'attachment') . "; filename=\"" . $downloadName . "\"");
 readfile($filePath);
 exit();

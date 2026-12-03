@@ -1,9 +1,14 @@
 <?php
+// CLI / cron only
+if (PHP_SAPI !== "cli") {
+    http_response_code(404);
+    exit();
+}
 
-require_once "../config/database.php";
-require_once "../wallet/transaction.php";
-require_once "../includes/notifications.php";
-require_once "../includes/audit.php";
+require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../wallet/transaction.php";
+require_once __DIR__ . "/../includes/notifications.php";
+require_once __DIR__ . "/../includes/audit.php";
 
 /* =========================
    FIND EXPIRED SUBMISSIONS
@@ -35,6 +40,16 @@ $stmt = $pdo->prepare("
 
     AND work_submissions.created_at <=
         NOW() - INTERVAL 7 DAY
+
+    -- only the latest version of the work, and never while a dispute is open
+    AND work_submissions.version = (
+        SELECT MAX(ws2.version) FROM work_submissions ws2
+        WHERE ws2.application_id = work_submissions.application_id
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM disputes
+        WHERE disputes.job_id = applications.job_id AND disputes.status = 'open'
+    )
 ");
 
 $stmt->execute();
@@ -60,6 +75,14 @@ foreach ($expired as $item) {
 
         $amount = (float)$item['amount'];
         $escrow_id = $item['escrow_id'];
+
+        /* Re-check under lock: the escrow may have been released meanwhile */
+        $lock = $pdo->prepare("SELECT status FROM escrows WHERE id = ? FOR UPDATE");
+        $lock->execute([$escrow_id]);
+        if ($lock->fetchColumn() !== 'held') {
+            $pdo->rollBack();
+            continue;
+        }
 
         /* RELEASE FUNDS */
 
@@ -100,6 +123,10 @@ foreach ($expired as $item) {
         ");
 
         $stmt->execute([$application_id]);
+
+        /* COUNT THE COMPLETED JOB FOR THE STUDENT */
+        $pdo->prepare("UPDATE users SET completed_jobs = completed_jobs + 1 WHERE id = ?")
+            ->execute([$freelancer_id]);
 
         /* UPDATE JOB */
 

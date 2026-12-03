@@ -56,6 +56,7 @@ $skills = $stmt->fetchAll();
 /* HANDLE UPDATE */
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    csrf_verify();
 
     $title = $_POST['title'];
     $description = $_POST['description'];
@@ -152,6 +153,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
 
+    /* Job skills changed: cached AI scores for this job are no longer valid */
+    require_once "../includes/ai_client.php";
+    sl_ai_invalidate_job($pdo, (int) $job_id);
+    $stmt = $pdo->prepare("SELECT id FROM applications WHERE job_id = ? AND status = 'pending'");
+    $stmt->execute([$job_id]);
+    sl_ai_refresh_application_scores($pdo, $stmt->fetchAll(PDO::FETCH_COLUMN));
+
     header("Location: my_jobs.php");
     exit();
 }
@@ -169,7 +177,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <title>Document</title>
+    <title>Edit Job - StudentLancer</title>
 </head>
 
 <body class="bg-[#F7F8FA] min-h-screen font-sans">
@@ -201,6 +209,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             <!-- Form Card -->
             <div class="form-card">
                 <form id="postJobForm" method="POST">
+<?= csrf_field() ?>
 
                     <div class="form-group">
                         <label for="jobTitle" class="form-label">

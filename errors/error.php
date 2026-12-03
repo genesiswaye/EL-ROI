@@ -1,6 +1,18 @@
 <?php
 $message = $_GET['message'] ?? "Something went wrong";
 $return = $_GET['return'] ?? null;
+
+/* Only allow local links; callers pass either "../x/y.php" or a
+   site-root-relative "x/y.php" – make the latter work from /errors/. */
+if (is_string($return) && $return !== '') {
+    if (preg_match('#^(?:[a-z][a-z0-9+.-]*:|//|\\\\)#i', $return)) {
+        $return = null;
+    } elseif ($return[0] !== '/' && strncmp($return, '../', 3) !== 0) {
+        $return = '../' . $return;
+    }
+} else {
+    $return = null;
+}
 ?>
 
 <!DOCTYPE html>

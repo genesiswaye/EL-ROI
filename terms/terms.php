@@ -9,6 +9,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
 
     $stmt = $pdo->prepare("
         UPDATE users
@@ -177,6 +178,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <!-- Form -->
 
             <form method="POST" class="mt-8">
+<?= csrf_field() ?>
 
                 <label class="flex items-start gap-3 mb-6">
 

@@ -1,8 +1,4 @@
 <?php
-
-echo password_hash(
-    "StudentLancerAdmin123!",
-    PASSWORD_DEFAULT
-);
-
-?>
+// Removed: this file used to hold secrets / debug code. Safe to delete.
+http_response_code(404);
+exit();

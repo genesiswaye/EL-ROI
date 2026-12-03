@@ -1,59 +1,22 @@
-def detect_intent(message):
+"""
+Questions about the user's *own account numbers* are answered straight from
+the database (exact and instant), instead of asking the language model to
+guess. Everything else goes to the LLM with the StudentLancer prompt.
+"""
 
-    message = message.lower()
+import re
 
-
-    if (
-
-    "wallet balance" in message
-
-    or
-
-    "my balance" in message
-
-    ):
-
-        return "wallet_balance"
+_PATTERNS = [
+    ("wallet_balance", r"\b(my|wallet)\s+balance\b|\bhow much (money )?(do i have|is in my wallet)\b"),
+    ("pending_withdrawals", r"\bpending withdrawals?\b|\bwithdrawals? (still )?pending\b"),
+    ("completed_jobs", r"\b(how many|my) (jobs? )?(have i )?completed\b|\bcompleted jobs\b"),
+    ("application_status", r"\b(my|status of my) applications?\b|\bapplication status\b"),
+]
 
 
-    if (
-
-    "wallet features" in message
-
-    or
-
-    "wallet offer" in message
-
-    ):
-
-        return "wallet_features"
-
-
-    if (
-
-    "completed jobs" in message
-
-    ):
-
-        return "completed_jobs"
-
-
-    if (
-
-    "pending withdrawal" in message
-
-    ):
-
-        return "pending_withdrawals"
-
-
-    if (
-
-    "withdraw" in message
-
-    ):
-
-        return "withdrawal_help"
-
-
+def detect_intent(message: str) -> str:
+    text = (message or "").lower()
+    for intent, pattern in _PATTERNS:
+        if re.search(pattern, text):
+            return intent
     return "general"

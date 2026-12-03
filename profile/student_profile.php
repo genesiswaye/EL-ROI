@@ -155,7 +155,7 @@ $totalEarned = $stmt->fetchColumn();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>User Profile - CampusLink</title>
+    <title>User Profile - StudentLancer</title>
     <link rel="stylesheet" href="student_profile.css">
     <link rel="stylesheet" href="../dist/output.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">

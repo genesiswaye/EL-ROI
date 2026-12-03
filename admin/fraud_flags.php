@@ -317,6 +317,7 @@ $activeCount = count(array_filter(
                                     method="POST"
                                     action="resolve_flag.php"
                                 >
+<?= csrf_field() ?>
                                     <input
                                         type="hidden"
                                         name="flag_id"

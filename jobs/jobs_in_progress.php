@@ -26,7 +26,8 @@ try {
         jobs.category,
         jobs.status,
         users.full_name AS student_name,
-        applications.student_id
+        applications.student_id,
+        applications.id AS application_id
     FROM jobs
     JOIN applications 
         ON jobs.id = applications.job_id
@@ -374,7 +375,7 @@ try {
                                 Job Details
                             </a>
 
-                            <a href="../messages/messages.php?job_id=<?= $job['id'] ?>"
+                            <a href="../messages/messages.php?application_id=<?= (int) $job['application_id'] ?>"
                                 class="px-4 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50">
                                 Message
                             </a>
@@ -418,6 +419,8 @@ try {
             <form
                 method="POST"
                 action="create_dispute.php">
+
+                <?= csrf_field() ?>
 
                 <input
                     type="hidden"

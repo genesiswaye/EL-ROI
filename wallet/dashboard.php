@@ -369,7 +369,7 @@ $quickAmounts = [5000, 10000, 25000, 50000, 100000];
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link href="dash.css" rel="stylesheet">
     <link href="../dist/output.css" rel="stylesheet">
-    <title>CampusLink - Wallet Dashboard</title>
+    <title>StudentLancer - Wallet Dashboard</title>
     <style>
         @media (max-width: 768px) {
    
@@ -1106,6 +1106,7 @@ $quickAmounts = [5000, 10000, 25000, 50000, 100000];
 
                 </div>
                 <form class="withdrawal-form" id="withdrawForm">
+                    <?= csrf_field() ?>
 
                     <div class="form-group">
                         <label>Bank Name</label>
@@ -1435,14 +1436,14 @@ $quickAmounts = [5000, 10000, 25000, 50000, 100000];
 
             let handler = PaystackPop.setup({
 
-                key: 'pk_test_4988996324d62da606215d93acc2c4295f7e3bc6',
+                key: <?= json_encode((string) env('PAYSTACK_PUBLIC_KEY', '')) ?>,
 
-                email: "<?php echo $_SESSION['email']; ?>",
+                email: <?= json_encode((string) ($_SESSION["email"] ?? "")) ?>,
 
                 amount: amount * 100,
 
                 metadata: {
-                    user_id: "<?php echo $_SESSION['user_id']; ?>"
+                    user_id: <?= json_encode((string) $_SESSION["user_id"]) ?>
                 },
 
                 currency: "NGN",
@@ -1508,7 +1509,7 @@ $quickAmounts = [5000, 10000, 25000, 50000, 100000];
         });
 
         document.querySelector(".search-input-small")
-            .addEventListener("input", function() {
+            .addEventListener("keydown", function(e) {
 
                 if (e.key === "Enter") {
                     this.form.submit();

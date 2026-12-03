@@ -7,6 +7,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 $user_id = $_SESSION['user_id'];
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    csrf_verify();
 
     $department = $_POST['department'] ?? '';
     $rank = $_POST['rank'] ?? '';
@@ -72,6 +73,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <p class="text-gray-500 mb-6">Tell us a little about yourself</p>
 
         <form method="POST" class="space-y-5">
+<?= csrf_field() ?>
 
             <div class="flex flex-col">
                 <label class="text-sm font-medium text-gray-700 mb-1">Department</label>

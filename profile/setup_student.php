@@ -17,6 +17,7 @@ $skills = $stmt->fetchAll();
 /* ---------- FORM SUBMISSION ---------- */
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    csrf_verify();
 
     $matnum = $_POST['matnum'];
     $dept   = $_POST['dept'];
@@ -122,6 +123,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <p class="text-gray-500 mb-6">Tell us a little about yourself</p>
 
         <form method="POST" class="space-y-5">
+<?= csrf_field() ?>
 
             <div class="flex flex-col">
                 <label class="text-sm font-medium text-gray-700 mb-1">Matriculation Number</label>

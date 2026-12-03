@@ -1,11 +1,15 @@
 <?php
-
+require_once __DIR__ . "/middleware.php";
+requireAdminRole(['support_admin']);
 
 require_once "../config/database.php";
 
-if (empty($_SESSION['is_admin'])) {
-    die("Forbidden");
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    exit();
 }
+
+csrf_verify();
 
 $flag_id = (int)($_POST['flag_id'] ?? 0);
 

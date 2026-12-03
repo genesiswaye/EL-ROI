@@ -304,27 +304,26 @@ if (isset($_SESSION['user_id'])) {
                 <!-- Logo -->
                 <div class="logo">studentLancer</div>
                 <?php
-                $base = "/studentlancer.net"; // or your project root
-                // $base = "EL-ROI"; // or your project root
+                $base = "studentlancer.net"; // or your project root
                 ?>
 
                 <!-- Desktop Navigation -->
 
                 <div class="nav-links" id="navLinks">
-                    <a href="<?= $base ?>/dashboard/overview.php"
+                    <a href="../dashboard/overview.php"
                         class="nav-link <?= ($activePage == 'overview') ? 'nav-link-active' : '' ?>">
                         Overview
                     </a>
 
                     <?php if ($role === 'student'): ?>
-                        <a href="<?= $base ?>/jobs/browse_jobs.php"
+                        <a href="../jobs/browse_jobs.php"
                             class="nav-link <?= ($activePage == 'browse_jobs') ? 'nav-link-active' : '' ?>">
                             Browse Jobs
                         </a>
 
                     <?php endif; ?>
 
-                    <a href="<?= $base ?>/jobs/post_job.php"
+                    <a href="../jobs/post_job.php"
                         class="nav-link <?= ($activePage == 'post_job') ? 'nav-link-active' : '' ?>">
                         Post Job
                     </a>
@@ -336,22 +335,22 @@ if (isset($_SESSION['user_id'])) {
                         </a>
                         <div class="dropdown-menu" style="right: -70px; left: auto;">
 
-                            <a href="<?= $base ?>/jobs/my_jobs.php">Open Jobs</a>
+                            <a href="../jobs/my_jobs.php">Open Jobs</a>
 
-                            <a href="<?= $base ?>/jobs/jobs_in_progress.php">Jobs In Progress</a>
+                            <a href="../jobs/jobs_in_progress.php">Jobs In Progress</a>
 
-                            <a href="<?= $base ?>/jobs/completed_jobs.php">Completed Jobs</a>
+                            <a href="../jobs/completed_jobs.php">Completed Jobs</a>
 
                         </div>
                     </div>
                     <?php if ($role === 'student'): ?>
-                        <a href="<?= $base ?>/applications/my_applications.php"
+                        <a href="../applications/my_applications.php"
                             class="nav-link <?= ($activePage == 'my_applications') ? 'nav-link-active' : '' ?>">
                             Applications
                         </a>
                     <?php endif; ?>
 
-                    <a href="<?= $base ?>/messages/messages.php"
+                    <a href="../messages/messages.php"
                         class="nav-link <?= ($activePage == 'messages') ? 'nav-link-active' : '' ?>">
                         Messages
                     </a>
@@ -367,7 +366,7 @@ if (isset($_SESSION['user_id'])) {
 
                             <?php if ($role === 'student'): ?>
 
-                                <a href="<?= $base ?>/profile/view_student_profile.php">
+                                <a href="../profile/view_student_profile.php">
                                     My Profile
                                 </a>
 
@@ -379,11 +378,11 @@ if (isset($_SESSION['user_id'])) {
                             switch ($_SESSION['role']) {
 
                                 case 'student':
-                                    $profileLink = $base . '/profile/student-profile-setup.php';
+                                    $profileLink = '../profile/student-profile-setup.php';
                                     break;
 
                                 case 'lecturer':
-                                    $profileLink = $base . '/profile/lecturer-profile-setup.php';
+                                    $profileLink = '../profile/lecturer-profile-setup.php';
                                     break;
                             }
 
@@ -397,7 +396,7 @@ if (isset($_SESSION['user_id'])) {
 
                             <?php endif; ?>
 
-                            <a href="<?= $base ?>/auth/logout.php">Logout</a>
+                            <a href="../auth/logout.php">Logout</a>
 
                         </div>
                     </div>

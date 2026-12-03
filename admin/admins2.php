@@ -231,7 +231,7 @@ try {
 
                         <div class="admin-role">
 
-                            <?= htmlspecialchars($_SESSION['role']) ?>
+                            <?= htmlspecialchars(ucwords(str_replace('_', ' ', (string) ($_SESSION['admin_role'] ?? '')))) ?>
 
                         </div>
 

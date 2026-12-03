@@ -18,6 +18,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit();
 }
 
+csrf_verify();
+
 $proposal_id = (int) $_POST['proposal_id'];
 $job_id = (int) $_POST['job_id'];
 

@@ -1,51 +1,27 @@
-import joblib
+"""
+Score a single (student, job) profile from the command line - for testing.
+
+    python predict.py <required_skills> <matched_skills> <rating> <review_count> <completed_jobs>
+
+Example:
+    python predict.py 4 3 4.5 2 1
+The web application does NOT use this script; it calls the AI service.
+"""
+
 import sys
-import pandas as pd
-import os
 
-# Load trained model
-BASE_DIR = os.path.dirname(
-os.path.abspath(__file__)
-)
+import recommender
 
-MODEL_PATH = os.path.join(
+if len(sys.argv) != 6:
+    print(__doc__)
+    sys.exit(1)
 
-BASE_DIR,
-
-"studentlancer_model.pkl"
-
-)
-
-model = joblib.load(
-MODEL_PATH
-)
-
-# Receive data from PHP
-
-skill_match=float(sys.argv[1])
-
-matched_skills=int(sys.argv[2])
-
-# total_required_skills=int(sys.argv[3])
-
-rating=float(sys.argv[3])
-
-completed_jobs=int(sys.argv[4])
-
-# Predict probability
-
-input_data = pd.DataFrame([{
-"skill_match":skill_match,
-
-"matched_skills":matched_skills,
-
-# "total_required_skills":total_required_skills,
-
-"rating":rating,
-
-"completed_jobs":completed_jobs
-}])
-
-prediction = model.predict_proba(input_data)[0][1]
-
-print(round(prediction * 100, 2))
+required, matched, rating, reviews, completed = sys.argv[1:]
+item = {
+    "required_skills": int(required),
+    "matched_skills": int(matched),
+    "rating": float(rating),
+    "review_count": int(reviews),
+    "completed_jobs": int(completed),
+}
+print(recommender.score([item])[0])

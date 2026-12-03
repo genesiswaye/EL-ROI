@@ -21,42 +21,19 @@ if ($_SESSION['role'] !== 'student') {
 }
 
 
-$user_id = $_SESSION['user_id'];
+$user_id = (int) $_SESSION['user_id'];
 
-$stmt = $pdo->prepare("
-SELECT
-rating,
-completed_jobs
-FROM users
-WHERE id = ?
-");
+/* AI RECOMMENDATIONS
+   Scores come from the trained model via the AI service and are cached in
+   job_recommendations. They are recomputed when stale (new jobs, changed
+   skills, new reviews, retrained model, or older than a day). If the
+   service is unreachable the page still works and shows "unavailable". */
+require_once "../includes/ai_client.php";
 
-$stmt->execute([$user_id]);
-
-$student =
-    $stmt->fetch(PDO::FETCH_ASSOC);
-
-$stmt = $pdo->prepare("
-SELECT skill_id
-FROM student_skills
-WHERE user_id = ?
-");
-
-$stmt->execute([$user_id]);
-
-$student_skills =
-    array_map(
-        'intval',
-        $stmt->fetchAll(PDO::FETCH_COLUMN)
-    );
-
-$python =
-    "C:\\xampp\\htdocs\\EL-ROI\\AI\\winvenv\\Scripts\\python.exe";
-
-$predict =
-    "C:\\xampp\\htdocs\\EL-ROI\\AI\\predict.py";
-
-
+$ai_available = true;
+if (sl_ai_recommendations_stale($pdo, $user_id)) {
+    $ai_available = sl_ai_refresh_student_recommendations($pdo, $user_id);
+}
 
 /* GET FILTER VALUES */
 
@@ -67,14 +44,15 @@ $skill = $_GET['skill'] ?? 'all';
 
 $params = [];
 $params['user_id'] = $user_id;
+$params['owner_id'] = $user_id;
 
 /* BASE QUERY */
 $limit = 10;
-$page = $_GET['page'] ?? 1;
+$page = max(1, (int) ($_GET['page'] ?? 1));
 $offset = ($page - 1) * $limit;
 
 $sql = "
-SELECT DISTINCT jobs.id,
+SELECT jobs.id,
 jobs.title,
 jobs.description,
 jobs.budget,
@@ -83,14 +61,7 @@ jobs.category,
 jobs.created_at,
 users.full_name,
 users.role,
-
-COALESCE(
-job_recommendations.ai_score,
-0
-)
-
-AS ai_score
-
+job_recommendations.ai_score AS ai_score
 
 FROM jobs
 JOIN users ON jobs.created_by = users.id
@@ -100,9 +71,9 @@ job_recommendations
 
 ON jobs.id = job_recommendations.job_id AND
 job_recommendations.student_id= :user_id
-LEFT JOIN job_skills ON jobs.id = job_skills.job_id
 WHERE jobs.status = 'open'
-AND is_deleted = 0
+AND jobs.is_deleted = 0
+AND jobs.created_by <> :owner_id
 ";
 
 /* SEARCH FILTER */
@@ -150,7 +121,7 @@ if ($price !== 'all') {
 //     $params['skill'] = $skill;
 // }
 
-$sql .= " ORDER BY ai_score DESC LIMIT :limit OFFSET :offset";
+$sql .= " ORDER BY (job_recommendations.ai_score IS NULL), job_recommendations.ai_score DESC, jobs.created_at DESC LIMIT :limit OFFSET :offset";
 
 /* EXECUTE QUERY */
 
@@ -165,6 +136,12 @@ $stmt->bindValue(":offset", $offset, PDO::PARAM_INT);
 
 $stmt->execute();
 $jobs = $stmt->fetchAll();
+
+/* "Load More" asks for the next page of cards only (same filters and ordering) */
+if (isset($_GET['partial'])) {
+    include __DIR__ . "/partials/job_cards.php";
+    exit();
+}
 
 
 
@@ -362,210 +339,7 @@ $categories = $stmt->fetchAll();
     <!-- Projects Grid -->
     <div class="projects-grid">
 
-        <?php foreach ($jobs as $job): ?>
-            <?php
-            $stmt = $pdo->prepare("
-            SELECT skill_id
-            FROM job_skills
-            WHERE job_id = ?
-            ");
-
-            $stmt->execute([
-            $job['id']
-            ]);
-
-            $job_skills =
-            array_map(
-            'intval',
-            $stmt->fetchAll(PDO::FETCH_COLUMN)
-            );
-
-            $matched_skills =
-            count(
-            array_intersect(
-            $student_skills,
-            $job_skills
-            )
-            );
-
-            $total_required =
-            max(
-            count($job_skills),
-            1
-            );
-
-            $skill_match =
-            $matched_skills /
-            $total_required;
-
-            $command =
-
-            "\"$python\" \"$predict\" "
-
-            . $skill_match . " "
-
-            . $matched_skills . " "
-
-            . ($student['rating'] ?? 0) . " "
-
-            . ($student['completed_jobs'] ?? 0)
-
-            . " 2>&1";
-
-            $ml =
-            (float)
-            trim(
-            shell_exec($command)
-            );
-
-            $final_score =
-
-            ($skill_match * 70)
-
-            +
-
-            ((($student['rating'] ?? 0) / 5) * 20)
-
-            +
-
-            min(
-            ($student['completed_jobs'] ?? 0),
-            10
-            )
-
-            +
-
-            ($ml * 0.15);
-
-            $final_score =
-            round(
-            min(100, $final_score),
-            2
-            );
-            ?>
-            <!-- Project Card 1 -->
-            <div class="project-card">
-
-                <div class="card-header">
-                    <h3 class="project-title">
-
-                        <?= htmlspecialchars($job['title']) ?>
-
-                    </h3>
-                    <p class="text-sm
-                            font-semibold
-                            text-[#4B2E83]
-                            mt-2">
-
-                        AI Match:
-
-                        <?= number_format($final_score, 2) ?>%
-
-                    </p>
-                    <span class="status-badge status-open">
-                        Open
-                    </span>
-                </div>
-
-                <!-- <p class="project-description">
-
-                    <?= htmlspecialchars($job['description']) ?>
-
-                </p> -->
-
-                <div class="posted-by">
-
-                    <span class="posted-label">Posted by:</span>
-
-                    <div class="role-badge role-<?= $job['role'] ?>">
-
-                        <?= ucfirst($job['role']) ?>
-
-                    </div>
-
-                    <span class="poster-name">
-
-                        <?= htmlspecialchars($job['full_name']) ?>
-
-                    </span>
-                </div>
-                <?php
-                $stmt = $pdo->prepare("
-                    SELECT skills.name
-                    FROM job_skills
-                    JOIN skills ON job_skills.skill_id = skills.id
-                    WHERE job_skills.job_id = ?
-                    LIMIT 4
-                    ");
-
-                $stmt->execute([$job['id']]);
-
-                $skills = $stmt->fetchAll();
-                ?>
-                <div class="skills-container">
-                    <div class="skills-tags">
-
-                        <?php foreach ($skills as $skill): ?>
-
-                            <span class="skill-tag">
-
-                                <?= htmlspecialchars($skill['name']) ?>
-
-                            </span>
-
-                        <?php endforeach; ?>
-
-                    </div>
-                </div>
-                <div class="project-meta">
-
-                    <div class="meta-item">
-                        <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <line x1="6" y1="3" x2="6" y2="21"></line>
-                            <line x1="18" y1="3" x2="18" y2="21"></line>
-                            <line x1="6" y1="6" x2="18" y2="18"></line>
-                            <line x1="4" y1="10" x2="20" y2="10"></line>
-                            <line x1="4" y1="14" x2="20" y2="14"></line>
-                        </svg>
-
-                        <span>
-
-                            ₦<?= number_format($job['budget']) ?>
-
-                        </span>
-
-                    </div>
-
-                    <div class="meta-item">
-                        <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                            <line x1="16" y1="2" x2="16" y2="6"></line>
-                            <line x1="8" y1="2" x2="8" y2="6"></line>
-                            <line x1="3" y1="10" x2="21" y2="10"></line>
-                        </svg>
-
-                        <span>
-
-                            Due: <?= date("M d, Y", strtotime($job['deadline'])) ?>
-
-                        </span>
-
-                    </div>
-
-                </div>
-                <div class="flex">
-                    <a href="view_job.php?job_id=<?= $job['id'] ?>"
-                        class="btn-view-details text-center">
-
-                        View Details
-
-                    </a>
-                </div>
-
-                <p class="apply-note text-center">Only students can apply</p>
-            </div>
-
-        <?php endforeach; ?>
+        <?php include __DIR__ . "/partials/job_cards.php"; ?>
 
     </div>
     <div class="pagination">
@@ -574,10 +348,6 @@ $categories = $stmt->fetchAll();
         </button>
     </div>
     </div>
-    <div>
-        something
-
-    </div>
     <script>
         let page = 1;
 
@@ -585,10 +355,19 @@ $categories = $stmt->fetchAll();
 
             page++;
 
-            fetch("load_more_jobs.php?page=" + page)
+            const params = new URLSearchParams(window.location.search);
+            params.set("page", page);
+            params.set("partial", "1");
+
+            fetch("browse_jobs.php?" + params.toString())
                 .then(res => res.text())
                 .then(data => {
 
+                    if (!data.trim()) {
+                        document.getElementById("loadMoreBtn").textContent = "No more projects";
+                        document.getElementById("loadMoreBtn").disabled = true;
+                        return;
+                    }
                     document.querySelector(".projects-grid")
                         .insertAdjacentHTML("beforeend", data);
 

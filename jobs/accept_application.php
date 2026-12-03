@@ -15,63 +15,55 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: ../index.php");
     exit();
 }
+csrf_verify();
 
-$proposal_id = (int)$_POST['proposal_id'];
-$job_id = (int)$_POST['job_id'];
-$employer_id = $_SESSION['user_id'];
+$proposal_id = (int) ($_POST['proposal_id'] ?? 0);
+$job_id = (int) ($_POST['job_id'] ?? 0);
+$employer_id = (int) $_SESSION['user_id'];
 
 try {
 
     $pdo->beginTransaction();
 
-    /* 1. Verify job belongs to employer */
-
-    // $stmt = $pdo->prepare("
-    //     SELECT id, budget
-    //     FROM jobs
-    //     WHERE id = ? AND created_by = ?
-    // ");
-    // $stmt->execute([$job_id, $employer_id]);
-
-    // $job = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    // if (!$job) {
-    //     throw new Exception("Unauthorized action");
-    // }
-
-    // $amount = (float)$job['budget'];
-
-    /* 1. Validate + Fetch */
-
+    /* 1. Verify the job belongs to the current user and is still open */
     $stmt = $pdo->prepare("
-     SELECT
-        applications.bid_amount,
-        applications.student_id,
-        applications.status,
-        jobs.title
-    FROM applications
-    JOIN jobs ON applications.job_id = jobs.id
-    WHERE applications.id = ?
-    AND applications.job_id = ?
-    FOR UPDATE
-");
-    $stmt->execute([$proposal_id, $job_id]);
+        SELECT id, title, status
+        FROM jobs
+        WHERE id = ? AND created_by = ? AND is_deleted = 0
+        FOR UPDATE
+    ");
+    $stmt->execute([$job_id, $employer_id]);
+    $job = $stmt->fetch(PDO::FETCH_ASSOC);
 
+    if (!$job) {
+        throw new Exception("Unauthorized action");
+    }
+    if ($job['status'] !== 'open') {
+        throw new Exception("This job is no longer open for hiring");
+    }
+
+    /* 2. Validate the application */
+    $stmt = $pdo->prepare("
+        SELECT bid_amount, student_id, status
+        FROM applications
+        WHERE id = ? AND job_id = ?
+        FOR UPDATE
+    ");
+    $stmt->execute([$proposal_id, $job_id]);
     $application = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    $jobTitle = $application['title'];
-
     if (!$application) {
-    throw new Exception("Application not found");
-}
+        throw new Exception("Application not found");
+    }
+
+    $jobTitle = $job['title'];
 
     if ($application['status'] !== 'pending') {
         throw new Exception("Application already processed");
     }
 
     $amount = (float)$application['bid_amount'];
-    $freelancer_id = $application['student_id'];
-
+    $freelancer_id = (int) $application['student_id'];
 
 
     /* 2. CHECK ESCROW BEFORE INSERT */
@@ -89,6 +81,7 @@ try {
 
     /* 3. LOCK MONEY (ESCROW) */
 
+    $escrowAttempted = true;
     holdFunds($pdo, $employer_id, $amount, $job_id);
 
 
@@ -183,7 +176,7 @@ try {
         'Employer accepted freelancer proposal'
     );
 
-    header("Location: browse_jobs.php?job_id=" . $job_id);
+    header("Location: jobs_in_progress.php");
     exit();
 } catch (Exception $e) {
 
@@ -191,8 +184,9 @@ try {
         $pdo->rollBack();
     }
 
-    // 🔥 LOG FAILED ESCROW HOLD
-    logTransaction(
+    // Record a failed escrow hold only if money was actually being moved
+    // (permission/validation errors are kept in the audit log only)
+    if (!empty($escrowAttempted)) logTransaction(
         $pdo,
         $employer_id,
         'escrow_hold',

@@ -2,6 +2,8 @@
 session_start();
 require_once "../config/database.php";
 require_once "../includes/auth_guard.php";
+require_once "../includes/uploads.php";
+require_once "../includes/notifications.php";
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
     die("Unauthorized access");
@@ -24,7 +26,7 @@ $application_id = (int) $_GET['application_id'];
 ========================= */
 
 $stmt = $pdo->prepare("
-    SELECT applications.*, jobs.title
+    SELECT applications.*, jobs.title, jobs.created_by
     FROM applications
     JOIN jobs ON applications.job_id = jobs.id
     WHERE applications.id = ? 
@@ -43,61 +45,72 @@ if (!$app) {
    HANDLE SUBMISSION
 ========================= */
 
+$form_error = null;
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
+    csrf_verify();
+
     $message = trim($_POST['message'] ?? '');
-    $fileType = $_FILES['submission_file']['type'];
-    $fileSize = $_FILES['submission_file']['size'];
-    $uploadDir = __DIR__ . "/../uploads/submissions/";
 
-    if (!is_dir($uploadDir)) {
-        mkdir($uploadDir, 0777, true);
-    }
-
-    if (!isset($_FILES['submission_file']) || $_FILES['submission_file']['error'] !== UPLOAD_ERR_OK) {
-        die("Please upload a file");
-    }
-
-    $originalName = $_FILES['submission_file']['name'];
-    $tmpName = $_FILES['submission_file']['tmp_name'];
-
-    $extension = pathinfo($originalName, PATHINFO_EXTENSION);
-    $newFileName = uniqid('submission_', true) . ($extension ? '.' . $extension : '');
-
-    $destination = $uploadDir . $newFileName;
-
-    if (!move_uploaded_file($tmpName, $destination)) {
-        die("Failed to upload file");
-    }
-
-    $stmt = $pdo->prepare("
-        SELECT MAX(version)
-        FROM work_submissions
-        WHERE application_id = ?
-    ");
+    /* Work that was already accepted cannot be replaced */
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM work_submissions WHERE application_id = ? AND status = 'accepted'");
     $stmt->execute([$application_id]);
-    $current_version = $stmt->fetchColumn();
+    if ((int) $stmt->fetchColumn() > 0) {
+        die("This work has already been accepted.");
+    }
 
-    $new_version = $current_version ? $current_version + 1 : 1;
+    try {
+        $up = sl_store_upload($_FILES['submission_file'] ?? [], 'submissions', SL_UPLOAD_WORK, 25 * 1048576, 'submission_');
 
-    $stmt = $pdo->prepare("
-    INSERT INTO work_submissions
-    (application_id, file_path, file_name, file_type, file_size, message, status, version)
-    VALUES (?, ?, ?, ?, ?, ?, 'submitted', ?)
-    ");
+        $pdo->beginTransaction();
 
-   $stmt->execute([
-    $application_id,
-    $newFileName,
-    $originalName,
-    $fileType,
-    $fileSize,
-    $message,
-    $new_version
-]);
+        $stmt = $pdo->prepare("SELECT MAX(version) FROM work_submissions WHERE application_id = ? FOR UPDATE");
+        $stmt->execute([$application_id]);
+        $new_version = ((int) $stmt->fetchColumn()) + 1;
 
-    header("Location: ../messages/messages.php");
-    exit();
+        $stmt = $pdo->prepare("
+            INSERT INTO work_submissions
+            (application_id, file_path, file_name, file_type, file_size, message, status, version)
+            VALUES (?, ?, ?, ?, ?, ?, 'submitted', ?)
+        ");
+        $stmt->execute([
+            $application_id,
+            $up['stored'],
+            $up['original'],
+            $up['mime'],
+            $up['size'],
+            $message,
+            $new_version
+        ]);
+        $submission_id = (int) $pdo->lastInsertId();
+
+        $pdo->commit();
+
+        createNotification(
+            $pdo,
+            (int) $app['created_by'],
+            'work_submitted',
+            $new_version > 1 ? 'Revised Work Submitted' : 'Work Submitted',
+            'New work was submitted for "' . $app['title'] . '" (version ' . $new_version . ').',
+            '../applications/review_submission.php?submission_id=' . $submission_id
+        );
+
+        header("Location: ../messages/messages.php?application_id=" . $application_id);
+        exit();
+
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        if (!empty($up['stored'])) {
+            @unlink(__DIR__ . '/../uploads/submissions/' . $up['stored']);
+        }
+        $form_error = $e instanceof RuntimeException ? $e->getMessage() : 'Could not save your submission. Please try again.';
+        if (!($e instanceof RuntimeException)) {
+            error_log('submit_work failed: ' . $e->getMessage());
+        }
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -105,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Submit Work - CampusLink</title>
+    <title>Submit Work - StudentLancer</title>
     <link rel="stylesheet" href="submit_work.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -131,7 +144,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?= htmlspecialchars($app['title']) ?>
             </div>
 
+            <?php if (!empty($form_error)): ?>
+                <p class="helper-text" style="color:#b91c1c;margin-bottom:12px;"><?= htmlspecialchars($form_error) ?></p>
+            <?php endif; ?>
             <form method="POST" enctype="multipart/form-data">
+                <?= csrf_field() ?>
                 <div class="form-group">
                     <label for="submission_file" class="form-label">Upload File</label>
 

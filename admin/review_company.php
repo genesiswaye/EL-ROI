@@ -1,6 +1,7 @@
 <?php
+require_once __DIR__ . "/middleware.php";
 
-session_start();
+// session already started by middleware.php
 
 require_once "../config/database.php";
 require_once "helper.php";
@@ -114,7 +115,7 @@ if (!$company) {
                         </label>
 
                         <div class="form-input readonly">
-                            <?= htmlspecialchars($company['phone_number']) ?>
+                            <?= htmlspecialchars($company['phone_number'] ?? '') ?>
                         </div>
                     </div>
 
@@ -124,7 +125,7 @@ if (!$company) {
                         </label>
 
                         <div class="form-input readonly">
-                            <?= htmlspecialchars($company['address']) ?>
+                            <?= htmlspecialchars($company['address'] ?? '') ?>
                         </div>
                     </div>
 
@@ -134,7 +135,7 @@ if (!$company) {
                         </label>
 
                         <div class="description-box">
-                            <?= nl2br(htmlspecialchars($company['description'])) ?>
+                            <?= nl2br(htmlspecialchars($company['description'] ?? '')) ?>
                         </div>
                     </div>
 

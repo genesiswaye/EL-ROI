@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . "/middleware.php";
+// session already started by middleware.php
 
 require_once "../config/database.php";
 require "helper.php";

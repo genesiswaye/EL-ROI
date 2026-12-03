@@ -10,7 +10,7 @@ require_once "transaction.php";
 function createWallet(PDO $pdo, int $user_id): bool
 {
     $stmt = $pdo->prepare("
-        INSERT INTO wallets (user_id, balance, held_balance, currency, withdraw_hold) 
+        INSERT INTO wallets (user_id, balance, held_balance, currency, withdrawal_hold) 
         VALUES (?, 0.00, 0.00, 'NGN', 0.00)
     ");
     return $stmt->execute([$user_id]);

@@ -1,23 +1,12 @@
 <?php
-session_start();
+/* AUTH: admin login (admins table) with a finance role */
+require_once __DIR__ . "/middleware.php";
+requireAdminRole(['finance_admin']);
 
 require_once "../config/database.php";
 require_once "../wallet/transaction.php";
 require_once "../includes/audit.php";
 require_once "../includes/notifications.php";
-
-/* =========================
-   AUTH CHECK
-========================= */
-
-if (!isset($_SESSION['user_id'], $_SESSION['role'])) {
-    die("Unauthorized");
-}
-
-if (empty($_SESSION['is_admin'])) {
-    http_response_code(403);
-    die("Forbidden");
-}
 
 /* =========================
    METHOD CHECK
@@ -33,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 ========================= */
 
 if (
-    !isset($_POST['csrf_token']) ||
+    !isset($_POST['csrf_token'], $_SESSION['csrf_token']) ||
     !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])
 ) {
     die("Invalid CSRF token");
@@ -93,11 +82,11 @@ try {
 
         logAudit(
             $pdo,
-            $_SESSION['user_id'],
+            null, // admins are not rows in users; admin id is in the description
             'withdrawal_approved',
             'withdrawal',
             $withdrawal_id,
-            'Admin approved withdrawal request'
+            'Admin #' . (int) $_SESSION['admin_id'] . ' approved withdrawal request'
         );
     } else {
 
@@ -112,11 +101,11 @@ try {
 
         logAudit(
             $pdo,
-            $_SESSION['user_id'],
+            null, // admins are not rows in users; admin id is in the description
             'withdrawal_rejected',
             'withdrawal',
             $withdrawal_id,
-            'Admin rejected withdrawal request'
+            'Admin #' . (int) $_SESSION['admin_id'] . ' rejected withdrawal request'
         );
     }
 
@@ -126,7 +115,7 @@ try {
 
     logAudit(
         $pdo,
-        $_SESSION['user_id'],
+        null, // admins are not rows in users; admin id is in the description
         'withdrawal_processing_failed',
         'withdrawal',
         $withdrawal_id,

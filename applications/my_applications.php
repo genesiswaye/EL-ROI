@@ -63,6 +63,19 @@ $applications = $stmt->fetchAll();
 
         <h1 class="text-2xl font-semibold mb-6">My Applications</h1>
 
+        <?php
+        $notices = [
+            'withdrawn'        => ['Your application was withdrawn.', 'bg-green-50 text-green-700 border-green-200'],
+            'not_withdrawable' => ['Only pending applications can be withdrawn.', 'bg-yellow-50 text-yellow-800 border-yellow-200'],
+            'has_messages'     => ['The employer has already messaged you about this application, so it can\'t be withdrawn. Reply in Messages to let them know you\'re no longer available.', 'bg-yellow-50 text-yellow-800 border-yellow-200'],
+            'failed'           => ['Something went wrong while withdrawing. Please try again.', 'bg-red-50 text-red-700 border-red-200'],
+        ];
+        $notice = $notices[$_GET['notice'] ?? ''] ?? null;
+        ?>
+        <?php if ($notice): ?>
+            <div class="mb-6 px-4 py-3 rounded-lg border text-sm <?= $notice[1] ?>"><?= e($notice[0]) ?></div>
+        <?php endif; ?>
+
         <?php if (empty($applications)): ?>
 
             <div class="bg-white p-6 rounded-lg shadow text-gray-500">
@@ -144,7 +157,7 @@ $applications = $stmt->fetchAll();
 
                                 <!-- CONTINUE WORK change to message later -->
                                 <?php if ($app['status'] === 'accepted' || $app['status'] === 'in_progress'): ?>
-                                    <a href="../messages/messages.php?= $app['job_id'] ?>"
+                                    <a href="../messages/messages.php?application_id=<?= (int) $app['id'] ?>"
                                         class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700">
                                         Continue Work
                                     </a>
@@ -181,11 +194,14 @@ $applications = $stmt->fetchAll();
                     Cancel
                 </button>
 
-                <a id="confirmDeleteBtn"
-                    href="#"
-                    class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">
-                    Yes, Withdraw
-                </a>
+                <form method="POST" action="withdraw_application.php">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="application_id" id="confirmAppId">
+                    <button type="submit"
+                        class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">
+                        Yes, Withdraw
+                    </button>
+                </form>
 
             </div>
 
@@ -196,9 +212,7 @@ $applications = $stmt->fetchAll();
         function openModal(appId) {
 
             const modal = document.getElementById("confirmModal");
-            const btn = document.getElementById("confirmDeleteBtn");
-
-            btn.href = "withdraw_application.php?id=" + appId;
+            document.getElementById("confirmAppId").value = appId;
 
             modal.classList.remove("hidden");
             modal.classList.add("flex");

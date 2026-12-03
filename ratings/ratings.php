@@ -21,9 +21,11 @@ $stmt = $pdo->prepare("
 SELECT
     applications.id,
     applications.student_id,
+    applications.status AS application_status,
 
     jobs.id AS job_id,
     jobs.title,
+    jobs.created_by,
 
     users.full_name,
     users.rating,
@@ -52,7 +54,20 @@ $student = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$student) {
   die("Invalid application");
 }
+
+/* Only the employer who owns the job can rate, and only after the work was accepted */
+if ((int) $student['created_by'] !== (int) $employer_id) {
+  header("Location: ../errors/error.php?message=" . urlencode("Only the employer for this job can leave a review.") . "&return=" . urlencode("messages/messages.php"));
+  exit();
+}
+if ($student['application_status'] !== 'completed') {
+  header("Location: ../errors/error.php?message=" . urlencode("You can rate the student once their work has been accepted.") . "&return=" . urlencode("messages/messages.php?application_id=" . $application_id));
+  exit();
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+  csrf_verify();
 
   $rating = (int) ($_POST['rating'] ?? 0);
   $comment = trim($_POST['comment'] ?? '');
@@ -880,6 +895,7 @@ foreach ($words as $word) {
         </div>
 
         <form method="POST">
+<?= csrf_field() ?>
           <div class="modal-body">
 
             <!-- ILLUSTRATION -->
@@ -968,7 +984,11 @@ foreach ($words as $word) {
               <div class="char-counter" id="charCounter">0 / 600</div>
             </div>
 
-           
+            <!-- TAGS -->
+            <div>
+              <div class="tags-label">Quick Feedback Tags</div>
+              <div class="tags-wrap" id="tagsWrap"></div>
+            </div>
 
             <!-- NOTICE -->
             <div class="notice-card">

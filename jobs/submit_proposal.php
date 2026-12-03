@@ -1,27 +1,35 @@
 <?php
 session_start();
 require_once "../config/database.php";
+require_once "../includes/uploads.php";
+require_once "../includes/ai_client.php";
+require_once "../includes/notifications.php";
 
 if (!isset($_SESSION['user_id'])) {
-    die("Unauthorized access");
+    header("Location: ../auth/login_selector.php");
+    exit();
 }
 
-$student_id = $_SESSION['user_id'];
+/* Only students can apply for jobs */
+if (($_SESSION['role'] ?? '') !== 'student') {
+    header("Location: ../errors/error.php?message=" . urlencode("Only students can apply for jobs.") . "&return=" . urlencode("dashboard/overview.php"));
+    exit();
+}
+
+$student_id = (int) $_SESSION['user_id'];
 
 if (!isset($_GET['job_id'])) {
     die("Job not specified");
 }
 
-$job_id = $_GET['job_id'];
+$job_id = (int) $_GET['job_id'];
 
 /* FETCH JOB */
-
 $stmt = $pdo->prepare("
 SELECT id, title, budget, created_by
 FROM jobs
-WHERE id = ? AND status = 'open'
+WHERE id = ? AND status = 'open' AND is_deleted = 0
 ");
-
 $stmt->execute([$job_id]);
 $job = $stmt->fetch();
 
@@ -30,259 +38,103 @@ if (!$job) {
 }
 
 /* PREVENT APPLYING TO OWN JOB */
-
-if ($job['created_by'] == $student_id) {
+if ((int) $job['created_by'] === $student_id) {
     die("You cannot apply to your own job.");
 }
 
 /* CHECK IF STUDENT ALREADY APPLIED */
-
-$stmt = $pdo->prepare("
-SELECT id
-FROM applications
-WHERE job_id = ? AND student_id = ?
-");
-
+$stmt = $pdo->prepare("SELECT id FROM applications WHERE job_id = ? AND student_id = ?");
 $stmt->execute([$job_id, $student_id]);
 $already_applied = $stmt->fetch();
 
-/* HANDLE FORM SUBMISSION */
+$form_error = null;
 
+/* HANDLE FORM SUBMISSION */
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    csrf_verify();
 
     if ($already_applied) {
         die("You already submitted a proposal for this job.");
     }
 
-    $bid_amount = $_POST['bid_amount'];
-    $delivery_days = $_POST['estimated_delivery_days'];
+    $bid_amount    = (float) ($_POST['bid_amount'] ?? 0);
+    $delivery_days = (int) ($_POST['estimated_delivery_days'] ?? 0);
+    $portfolio     = trim((string) ($_POST['portfolio_link'] ?? ''));
 
     $cover_letter_name = null;
     $sample_file = null;
+    $storedFiles = [];
 
-    /* COVER LETTER */
-
-    if (!empty($_FILES['cover_letter']['name'])) {
-
-        $coverDir = "../uploads/cover_letters/";
-
-        if (!is_dir($coverDir)) {
-            mkdir($coverDir, 0777, true);
+    try {
+        if ($bid_amount <= 0) {
+            throw new RuntimeException("Enter a valid bid amount.");
+        }
+        if ($delivery_days <= 0 || $delivery_days > 365) {
+            throw new RuntimeException("Enter a valid delivery time (1–365 days).");
+        }
+        if ($portfolio !== '' && !filter_var($portfolio, FILTER_VALIDATE_URL)) {
+            throw new RuntimeException("The portfolio link must be a valid URL.");
         }
 
-        $cover_letter_name = time() . "_" . basename($_FILES['cover_letter']['name']);
+        /* COVER LETTER (required) */
+        $up = sl_store_upload($_FILES['cover_letter'] ?? [], 'cover_letters', SL_UPLOAD_DOCS, 5 * 1048576, time() . '_');
+        $cover_letter_name = $up['stored'];
+        $storedFiles[] = __DIR__ . '/../uploads/cover_letters/' . $cover_letter_name;
 
-        move_uploaded_file(
-            $_FILES['cover_letter']['tmp_name'],
-            $coverDir . $cover_letter_name
-        );
-    }
-
-    /* SAMPLE WORK */
-
-    if (!empty($_FILES['sample_file']['name'])) {
-
-        $sampleDir = "../uploads/samples/";
-
-        if (!is_dir($sampleDir)) {
-            mkdir($sampleDir, 0777, true);
+        /* SAMPLE WORK (optional) */
+        if (!empty($_FILES['sample_file']['name'])) {
+            $up = sl_store_upload(
+                $_FILES['sample_file'],
+                'samples',
+                array_merge(SL_UPLOAD_DOCS, SL_UPLOAD_IMAGES, ['zip']),
+                10 * 1048576,
+                time() . '_'
+            );
+            $sample_file = $up['stored'];
+            $storedFiles[] = __DIR__ . '/../uploads/samples/' . $sample_file;
         }
 
-        $sample_file = time() . "_" . basename($_FILES['sample_file']['name']);
+        /* INSERT APPLICATION */
+        $proposal_text = $portfolio !== '' ? 'Portfolio: ' . $portfolio : '';
 
-        move_uploaded_file(
-            $_FILES['sample_file']['tmp_name'],
-            $sampleDir . $sample_file
+        $stmt = $pdo->prepare("
+            INSERT INTO applications
+            (job_id, student_id, proposal_text, bid_amount, estimated_delivery_days, cover_letter_file, sample_file, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
+        ");
+        $stmt->execute([
+            $job_id,
+            $student_id,
+            $proposal_text,
+            $bid_amount,
+            $delivery_days,
+            $cover_letter_name,
+            $sample_file
+        ]);
+        $application_id = (int) $pdo->lastInsertId();
+
+        /* AI SCORE – from the trained model; left empty if the AI service is down */
+        sl_ai_refresh_application_scores($pdo, [$application_id]);
+
+        createNotification(
+            $pdo,
+            (int) $job['created_by'],
+            'new_application',
+            'New Application',
+            'A student applied for "' . $job['title'] . '".',
+            '../jobs/view_applications.php?job_id=' . $job_id
         );
+
+        header("Location: browse_jobs.php?applied=1");
+        exit();
+
+    } catch (RuntimeException $e) {
+        foreach ($storedFiles as $f) {
+            @unlink($f);
+        }
+        $form_error = $e->getMessage();
     }
-
-
-    /* JOB SKILLS */
-
-    $stmt = $pdo->prepare("
-
-SELECT skill_id
-
-FROM job_skills
-
-WHERE job_id=?
-
-");
-
-    $stmt->execute([
-        $job_id
-    ]);
-
-    $job_skills =
-        $stmt->fetchAll(
-            PDO::FETCH_COLUMN
-        );
-
-    $total_skills =
-        max(
-            count(
-                $job_skills
-            ),
-            1
-        );
-
-    /* STUDENT SKILLS */
-
-    $stmt = $pdo->prepare("
-
-SELECT skill_id
-
-FROM student_skills
-
-WHERE user_id=?
-
-");
-
-    $stmt->execute([
-        $student_id
-    ]);
-
-    $student_skills =
-        $stmt->fetchAll(
-            PDO::FETCH_COLUMN
-        );
-
-    $matched_skills =
-        count(
-
-            array_intersect(
-
-                $job_skills,
-
-                $student_skills
-
-            )
-
-        );
-
-    $skill_match =
-        $matched_skills
-        /
-        $total_skills;
-
-    /* STUDENT DATA */
-
-    $stmt = $pdo->prepare("
-
-SELECT
-
-rating,
-
-completed_jobs
-
-FROM users
-
-WHERE id=?
-
-");
-
-    $stmt->execute([
-        $student_id
-    ]);
-
-    $student =
-        $stmt->fetch();
-
-    $rating =
-        $student['rating']
-        ?? 0;
-
-    $completed =
-        $student['completed_jobs']
-        ?? 0;
-
-    /* PYTHON */
-
-    $python =
-        "C:\\xampp\\htdocs\\EL-ROI\\AI\\winvenv\\Scripts\\python.exe";
-
-    $predict =
-        "C:\\xampp\\htdocs\\EL-ROI\\AI\\predict.py";
-
-    $command =
-
-        "\"$python\" \"$predict\" "
-
-        . $skill_match . " "
-
-        . $matched_skills . " "
-
-        . $rating . " "
-
-        . $completed
-
-        . " 2>&1";
-
-    $ml =
-        (float)
-
-        trim(
-
-            shell_exec(
-
-                $command
-
-            )
-
-        );
-
-    /* HYBRID */
-
-    $final =
-
-        ($skill_match * 70)
-
-        +
-
-        (($rating / 5) * 20)
-
-        +
-
-        min(
-            $completed,
-            10
-        )
-
-        +
-
-        ($ml * 0.15);
-
-    $final =
-        round(
-
-            min(
-                100,
-                $final
-            ),
-
-            2
-
-        );
-    /* INSERT APPLICATION */
-
-    $stmt = $pdo->prepare("
-    INSERT INTO applications
-    (job_id, student_id, bid_amount, estimated_delivery_days, cover_letter_file, sample_file, ai_score, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
-    ");
-
-    $stmt->execute([
-        $job_id,
-        $student_id,
-        $bid_amount,
-        $delivery_days,
-        $cover_letter_name,
-        $sample_file,
-        $final
-    ]);
-
-    header("Location: browse_jobs.php");
-    exit();
 }
 ?>
 
@@ -312,13 +164,18 @@ WHERE id=?
                 Project Budget: ₦<?= number_format($job['budget']) ?>
             </p>
 
+            <?php if (!empty($form_error)): ?>
+                <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><?= htmlspecialchars($form_error) ?></div>
+            <?php endif; ?>
+
             <form method="POST" enctype="multipart/form-data" class="flex flex-col gap-4">
+                <?= csrf_field() ?>
 
                 <!-- Cover Letter -->
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">
-                        Upload Cover Letter (PDF)
+                        Upload Cover Letter (PDF or Word)
                     </label>
 
                     <label class="flex items-center justify-between border border-gray-300 rounded-lg px-4 py-3 cursor-pointer hover:border-[#4B2E83] transition">
@@ -334,7 +191,7 @@ WHERE id=?
                         <input
                             type="file"
                             name="cover_letter"
-                            accept=".pdf"
+                            accept=".pdf,.doc,.docx,.odt,.rtf,.txt"
                             required
                             class="hidden"
                             onchange="updateFileName(this)">

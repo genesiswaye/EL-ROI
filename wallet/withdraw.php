@@ -2,16 +2,18 @@
 session_start();
 require_once "../config/database.php";
 require_once "transaction.php";
+require_once "../includes/fraud.php";
 
 if (!isset($_SESSION['user_id'])) {
     die("Unauthorized");
 }
 
-$user_id = $_SESSION['user_id'];
+$user_id = (int) $_SESSION['user_id'];
 $error = "";
 $success = "";
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
     try {
         $amount = (float) $_POST['amount'];
         $bank_name = trim($_POST['bank_name']);
@@ -80,6 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
         <form method="POST" class="space-y-4">
+<?= csrf_field() ?>
 
             <input type="number" name="amount" placeholder="Amount (₦)" required
                 class="w-full p-3 border rounded">

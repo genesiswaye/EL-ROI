@@ -1,32 +1,12 @@
 <?php
-require_once '../vendor/autoload.php';
+session_start();
+require_once __DIR__ . '/../config/google.php';
 
-$config = json_decode(
-    file_get_contents(__DIR__ . '/secret.json'),
-    true
-);
+$client = sl_google_client();
 
-$client = new Google_Client();
+// CSRF protection for the OAuth round-trip
+$_SESSION['oauth_state'] = bin2hex(random_bytes(16));
+$client->setState($_SESSION['oauth_state']);
 
-$client->setClientId(
-    $config['web']['client_id']
-);
-
-$client->setClientSecret(
-    $config['web']['client_secret']
-);
-
-$client->setRedirectUri(
-    $config['web']['redirect_uris'][0]
-);
-
-$client->addScope("openid");
-$client->addScope("email");
-$client->addScope("profile");
-
-$client->setAccessType('online');
-
-$authUrl = $client->createAuthUrl();
-
-header('Location: ' . $authUrl);
+header('Location: ' . $client->createAuthUrl());
 exit();

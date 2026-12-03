@@ -16,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit();
 }
 
+csrf_verify();
+
 $user_id = $_SESSION['user_id'];
 $job_id  = (int) $_POST['job_id'];
 
@@ -24,6 +26,7 @@ $stmt = $pdo->prepare("
     SET is_deleted = 1
     WHERE id = ?
     AND created_by = ?
+    AND status NOT IN ('in_progress', 'on_hold')   -- escrow is held: finish or dispute first
 ");
 
 $stmt->execute([

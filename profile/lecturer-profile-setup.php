@@ -23,6 +23,7 @@ $expertise = $profile['expertise'] ?? '';
 $biography = $profile['biography'] ?? '';
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    csrf_verify();
 
     $department = trim($_POST['department'] ?? '');
 
@@ -250,6 +251,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                     <!-- Profile Form -->
                     <form class="lecturer-form" id="lecturerForm" method="POST">
+<?= csrf_field() ?>
                         <!-- Department -->
                         <div class="form-group">
                             <label class="form-label" for="department">Department *</label>

@@ -308,6 +308,7 @@ if ($proposal['created_by'] != $user_id) {
                                 <h3>Make a Decision</h3>
 
                                 <form action="accept_application.php" method="POST">
+<?= csrf_field() ?>
 
                                     <div class="decision-buttons">
                                         <input type="hidden" name="proposal_id" value="<?= $proposal['id'] ?>">
@@ -321,6 +322,7 @@ if ($proposal['created_by'] != $user_id) {
                                 </form>
                                 <!-- Reject Button -->
                                 <form action="reject_application.php" method="POST">
+<?= csrf_field() ?>
                                     <div class="decision-buttons">
                                         <input type="hidden" name="proposal_id" value="<?= $proposal['id'] ?>">
                                         <!-- Accept Button -->

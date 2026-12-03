@@ -228,6 +228,40 @@ function releaseFunds(PDO $pdo, int $payer_id, int $receiver_id, float $amount, 
         throw $e;
     }
 }
+/**
+ * Return escrowed money to the employer: held_balance -> balance.
+ * Must be called inside a transaction.
+ */
+function refundEscrowFunds(PDO $pdo, int $employer_id, float $amount, ?int $job_id = null, string $description = 'Escrow refunded'): bool
+{
+    if ($amount <= 0) {
+        return true;
+    }
+
+    $stmt = $pdo->prepare("SELECT held_balance FROM wallets WHERE user_id = ? FOR UPDATE");
+    $stmt->execute([$employer_id]);
+    $wallet = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$wallet) {
+        throw new Exception("Wallet not found");
+    }
+    if (round((float) $wallet['held_balance'], 2) < round($amount, 2)) {
+        throw new Exception("Invalid escrow refund: held balance is lower than the refund amount");
+    }
+
+    $stmt = $pdo->prepare("
+        UPDATE wallets
+        SET held_balance = held_balance - ?,
+            balance = balance + ?
+        WHERE user_id = ?
+    ");
+    $stmt->execute([$amount, $amount, $employer_id]);
+
+    logTransaction($pdo, $employer_id, 'refund', $amount, null, 'success', $description, $job_id, 0, $amount);
+
+    return true;
+}
+
 function getPendingEarnings(PDO $pdo, int $user_id): float
 {
     $stmt = $pdo->prepare("

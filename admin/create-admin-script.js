@@ -115,6 +115,12 @@ function updatePermissionPreview(role) {
 }
 
 // Generate secure password
+function secureRandomIndex(max) {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return buf[0] % max;
+}
+
 function generatePassword() {
     const length = 16;
     const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
@@ -126,18 +132,23 @@ function generatePassword() {
     let password = '';
     
     // Ensure at least one of each type
-    password += upper[Math.floor(Math.random() * upper.length)];
-    password += lower[Math.floor(Math.random() * lower.length)];
-    password += numbers[Math.floor(Math.random() * numbers.length)];
-    password += special[Math.floor(Math.random() * special.length)];
+    password += upper[secureRandomIndex(upper.length)];
+    password += lower[secureRandomIndex(lower.length)];
+    password += numbers[secureRandomIndex(numbers.length)];
+    password += special[secureRandomIndex(special.length)];
 
     // Fill the rest randomly
     for (let i = password.length; i < length; i++) {
-        password += charset[Math.floor(Math.random() * charset.length)];
+        password += charset[secureRandomIndex(charset.length)];
     }
 
     // Shuffle the password
-    password = password.split('').sort(() => Math.random() - 0.5).join('');
+    const chars = password.split('');
+    for (let i = chars.length - 1; i > 0; i--) {
+        const j = secureRandomIndex(i + 1);
+        [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+    password = chars.join('');
 
     generatedPassword = password;
     
@@ -266,27 +277,35 @@ function handleSubmit(event) {
     submitBtn.classList.add('loading');
     submitBtn.disabled = true;
 
-    // Simulate API call
-    setTimeout(() => {
-        // Hide loading state
-        submitBtn.classList.remove('loading');
-        submitBtn.disabled = false;
+    const body = new FormData();
+    body.append('name', name);
+    body.append('email', email);
+    body.append('role', role);
+    body.append('password', generatedPassword);
 
-        // Show success notification
-        showSuccessNotification();
-
-        // Log the data (in production, this would be sent to the server)
-        console.log('Admin Created:', {
-            name,
-            email,
-            role,
-            password: generatedPassword,
-            createdAt: new Date().toISOString()
+    fetch('create-admin.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-CSRF-Token': window.CSRF_TOKEN || '' },
+        body
+    })
+        .then(r => r.json().catch(() => ({ ok: false, error: 'Unexpected server response (HTTP ' + r.status + ').' })))
+        .then(data => {
+            if (data.ok) {
+                // Password was copied/handed over before submitting; never logged
+                showSuccessNotification();
+                resetForm();
+            } else {
+                document.getElementById('role-error').textContent = data.error || 'Could not create the administrator.';
+            }
+        })
+        .catch(() => {
+            document.getElementById('role-error').textContent = 'Network error - please try again.';
+        })
+        .finally(() => {
+            submitBtn.classList.remove('loading');
+            submitBtn.disabled = false;
         });
-
-        // Reset form
-        resetForm();
-    }, 2000);
 }
 
 // Show success notification

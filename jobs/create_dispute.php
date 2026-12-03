@@ -28,6 +28,8 @@ if (
     exit();
 }
 
+csrf_verify();
+
 $user_id =
     $_SESSION['user_id'];
 

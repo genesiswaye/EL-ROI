@@ -1,0 +1,14 @@
+# StudentLancer AI service (recommender + chatbot)
+# Install:  python -m venv venv && venv/bin/pip install -r requirements.txt
+fastapi==0.136.1
+starlette==1.0.0
+uvicorn==0.47.0
+pydantic==2.13.4
+httpx==0.28.1
+PyMySQL==1.2.0
+python-dotenv==1.2.2
+# The saved model must be loaded with the same scikit-learn version that trained it
+scikit-learn==1.8.0
+numpy==2.4.6
+scipy==1.17.1
+joblib==1.5.3

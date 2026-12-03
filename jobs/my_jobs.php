@@ -29,7 +29,7 @@ $jobs = $stmt->fetchAll();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Jobs - CampusLink</title>
+    <title>My Jobs - StudentLancer</title>
     <link rel="stylesheet" href="../dist/output.css">
     <link rel="stylesheet" href="my_jobs.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -266,6 +266,7 @@ $jobs = $stmt->fetchAll();
                     id="deleteForm"
                     method="POST"
                     action="delete_job.php">
+<?= csrf_field() ?>
 
                     <input
                         type="hidden"

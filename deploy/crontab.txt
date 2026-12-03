@@ -1,0 +1,19 @@
+# StudentLancer scheduled jobs. Install for the web user:
+#   sudo crontab -u www-data deploy/crontab.txt
+# (times are server time; set the server to Africa/Lagos or adjust)
+SHELL=/bin/bash
+APP=/var/www/studentlancer
+
+# Release escrow for work left unreviewed for 7 days (hourly)
+15 * * * *  php $APP/cron/auto_release_escrow.php >> $APP/storage/logs/cron.log 2>&1
+
+# Retrain the recommender on the latest hiring decisions (Sundays 02:30),
+# then refresh every cached AI score
+30 2 * * 0  cd $APP/AI && venv/bin/python train_model.py >> $APP/storage/logs/cron.log 2>&1 && php $APP/cron/refresh_ai_scores.php >> $APP/storage/logs/cron.log 2>&1
+
+# Keep AI scores warm (nightly 03:00)
+0 3 * * *   php $APP/cron/refresh_ai_scores.php >> $APP/storage/logs/cron.log 2>&1
+
+# Database backup (nightly 01:30, keeps 14 days). Credentials come from ~/.my.cnf of www-data
+# or replace with your own backup tool.
+30 1 * * *  mkdir -p $APP/database/backups && mysqldump --single-transaction finalyearproject_db | gzip > $APP/database/backups/db-$(date +\%F).sql.gz && find $APP/database/backups -name 'db-*.sql.gz' -mtime +14 -delete

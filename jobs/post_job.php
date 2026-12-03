@@ -1,7 +1,6 @@
 <?php
 session_start();
 require_once "../config/database.php";
-require_once "../AI/update_old_application_ai.php";
 
 
 if (!isset($_SESSION['user_id'])) {
@@ -11,6 +10,7 @@ if (!isset($_SESSION['user_id'])) {
 $user_id = $_SESSION['user_id'];
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    csrf_verify();
 
     $_SESSION['job_form'] = $_POST;
 
@@ -186,7 +186,7 @@ $skills = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Post Job - CampusLink</title>
+    <title>Post Job - StudentLancer</title>
 
     <link rel="stylesheet" href="../dist/output.css">
     <link rel="stylesheet" href="post_edit.css">
@@ -235,6 +235,7 @@ $skills = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <!-- Form Card -->
             <div class="form-card">
                 <form id="postJobForm" method="POST">
+<?= csrf_field() ?>
                     <?php
 
                     if (!empty($_SESSION['errors'])) {

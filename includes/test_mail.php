@@ -1,25 +1,4 @@
 <?php
-
-require_once "company_mailer.php";
-
-try {
-
-    $result = sendCompanyApprovalEmail(
-        "genesis.ighomwaye@stu.cu.edu.ng",
-        "ABC Technologies",
-        "Temp1234"
-    );
-
-    if ($result) {
-
-        echo "Email Sent Successfully";
-
-    } else {
-
-        echo "Email Failed";
-    }
-
-} catch (Exception $e) {
-
-    echo "Error: " . $e->getMessage();
-}
+// Removed: this file used to hold secrets / debug code. Safe to delete.
+http_response_code(404);
+exit();

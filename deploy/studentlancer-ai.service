@@ -1,0 +1,28 @@
+# systemd unit for the StudentLancer AI service (recommender + chatbot).
+# Install:
+#   sudo cp deploy/studentlancer-ai.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now studentlancer-ai
+# Logs:
+#   journalctl -u studentlancer-ai -f
+[Unit]
+Description=StudentLancer AI service (FastAPI)
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/studentlancer/AI
+# Settings (DB, AI_SERVICE_TOKEN, LLM_*) are read from /var/www/studentlancer/.env
+# Bound to localhost only: the PHP app is the only client. Never expose this port.
+ExecStart=/var/www/studentlancer/AI/venv/bin/uvicorn ai_server:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=on-failure
+RestartSec=3
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
