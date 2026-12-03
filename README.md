@@ -123,7 +123,7 @@ Then open:
 |---|---|
 | http://localhost/ | StudentLancer home page |
 | http://localhost/.env | **403 Forbidden** (if you can see it, `AllowOverride All` is not set) |
-| http://127.0.0.1:8000/health | `"status":"ok"` and `"loaded":true` |
+| `http://127.0.0.1:<port>/health`, using the port in `AI_SERVICE_URL` (8000 by default) | `"status":"ok"` and `"loaded":true`. If you see a page from a different program (for example a Django "Page not found"), something else is using that port: start the AI service on another port and update `AI_SERVICE_URL` |
 | Browse Jobs as a student | "AI Match: X%" on each job |
 | Chatbot: "What is my wallet balance?" | Your real balance |
 
