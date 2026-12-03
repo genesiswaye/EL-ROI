@@ -6,11 +6,28 @@
 require_once __DIR__ . '/app.php';
 require_once APP_ROOT . '/vendor/autoload.php';
 
-/** Institutional e-mail domains and the role each one maps to. */
-const SL_GOOGLE_DOMAIN_ROLES = [
-    'stu.cu.edu.ng'             => 'student',
-    'cu.edu.ng'                 => 'student',
-    'covenantuniversity.edu.ng' => 'lecturer',
+/**
+ * Institutional e-mail domains and the role each one maps to.
+ * Set STUDENT_EMAIL_DOMAINS / LECTURER_EMAIL_DOMAINS in .env (comma-separated)
+ * to run StudentLancer for another university.
+ */
+function sl_domain_roles(): array
+{
+    $roles = [];
+    foreach (['student' => 'STUDENT_EMAIL_DOMAINS', 'lecturer' => 'LECTURER_EMAIL_DOMAINS'] as $role => $key) {
+        foreach (explode(',', (string) env($key, SL_DEFAULT_DOMAINS[$role])) as $d) {
+            $d = strtolower(trim($d, " \t@"));
+            if ($d !== '') {
+                $roles[$d] = $role;   // a domain listed in both is treated as lecturer
+            }
+        }
+    }
+    return $roles;
+}
+
+const SL_DEFAULT_DOMAINS = [
+    'student'  => 'stu.cu.edu.ng,cu.edu.ng',
+    'lecturer' => 'covenantuniversity.edu.ng',
 ];
 
 function sl_google_client(): Google_Client
@@ -43,5 +60,5 @@ function sl_google_client(): Google_Client
 function sl_role_for_email(string $email): ?string
 {
     $domain = strtolower(substr((string) strrchr($email, '@'), 1));
-    return SL_GOOGLE_DOMAIN_ROLES[$domain] ?? null;
+    return sl_domain_roles()[$domain] ?? null;
 }

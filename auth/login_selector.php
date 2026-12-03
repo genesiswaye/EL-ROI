@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . "/../config/app.php"; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -54,7 +55,7 @@
 
             <ul class="text-sm text-gray-600 space-y-2">
 
-                <li>✓ Covenant University Students</li>
+                <li>✓ <?= e(sl_university_name()) ?> Students</li>
                 <li>✓ Academic Staff</li>
                 <li>✓ Google Authentication</li>
 

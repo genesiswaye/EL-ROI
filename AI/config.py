@@ -39,6 +39,9 @@ LLM_API_KEY = env("LLM_API_KEY", "")
 LLM_MODEL = env("LLM_MODEL", "llama-3.1-8b-instant")
 LLM_TIMEOUT = float(env("LLM_TIMEOUT", "25"))
 
+# The university this installation serves (shown in the chatbot's instructions)
+UNIVERSITY_NAME = env("UNIVERSITY_NAME", "Covenant University")
+
 MODEL_PATH = AI_DIR / "studentlancer_model.pkl"
 MODEL_META_PATH = AI_DIR / "model_meta.json"
 TRAINING_EXPORT_PATH = AI_DIR / "training_data.csv"

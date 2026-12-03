@@ -139,7 +139,7 @@ expose_php = Off
 | Paystack Dashboard → Settings → API Keys & Webhooks | Webhook URL: `https://studentlancer.net/wallet/paystack_webhook.php` |
 | Groq console | API key → `LLM_API_KEY` |
 
-Only `stu.cu.edu.ng`, `cu.edu.ng` (students) and `covenantuniversity.edu.ng` (lecturers) can sign in with Google. Companies register with email and password at `/auth/company_register.php`.
+Only email domains listed in `STUDENT_EMAIL_DOMAINS` and `LECTURER_EMAIL_DOMAINS` in `.env` can sign in with Google (defaults: `stu.cu.edu.ng`, `cu.edu.ng` for students and `covenantuniversity.edu.ng` for lecturers). Companies register with email and password at `/auth/company_register.php`.
 
 ## 8. Scheduled jobs
 

@@ -62,7 +62,7 @@ if (!$userInfo->verifiedEmail) {
 
 $role = sl_role_for_email($email);
 if ($role === null) {
-    oauth_fail('Only Covenant University accounts (stu.cu.edu.ng, cu.edu.ng, covenantuniversity.edu.ng) can sign in with Google. Companies should use the company login.');
+    oauth_fail('Only ' . sl_university_name() . ' accounts (' . implode(', ', array_keys(sl_domain_roles())) . ') can sign in with Google. Companies should use the company login.');
 }
 
 /* Find existing account by Google ID, then by e-mail */

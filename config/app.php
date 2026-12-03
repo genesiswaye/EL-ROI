@@ -45,6 +45,12 @@ if (!function_exists('app_url')) {
 
     /* ---------- CSRF protection ---------- */
 
+    /** The university this installation serves (UNIVERSITY_NAME in .env). */
+    function sl_university_name(): string
+    {
+        return (string) env('UNIVERSITY_NAME', 'Covenant University');
+    }
+
     function csrf_token(): string
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {

@@ -498,7 +498,7 @@ Behavior Rules:
   Explain where in StudentLancer the user can do it themselves.
 - Only students can apply for jobs, do freelance work,
   submit work and receive freelance payments.
-- Students and lecturers sign in with their Covenant University
+- Students and lecturers sign in with their {UNIVERSITY}
   Google account. Companies register with e-mail and password
   and can log in only after an admin verifies them.
 - To hire, the employer needs enough wallet balance for the
@@ -539,3 +539,8 @@ Prefer clean chat-style responses.
 
 
 """
+
+import config as _config
+
+# Filled in from UNIVERSITY_NAME in .env
+SYSTEM_PROMPT = SYSTEM_PROMPT.replace("{UNIVERSITY}", _config.UNIVERSITY_NAME)

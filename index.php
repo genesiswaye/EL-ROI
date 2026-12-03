@@ -1,5 +1,5 @@
 <?php
-
+require_once __DIR__ . "/config/app.php";
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -469,7 +469,7 @@
                         <div>
                             <div class="testimonial-name">Dr. Adebayo Johnson</div>
                             <div class="testimonial-role">Senior Lecturer</div>
-                            <div class="testimonial-uni">Covenant University</div>
+                            <div class="testimonial-uni"><?= e(sl_university_name()) ?></div>
                         </div>
                     </div>
                 </div>
