@@ -45,3 +45,6 @@ AI/training_data.csv
 Thumbs.db
 .vscode/
 .idea/
+
+# ---- Local AI assistant brief (kept on this machine only) ----
+CLAUDE.md
